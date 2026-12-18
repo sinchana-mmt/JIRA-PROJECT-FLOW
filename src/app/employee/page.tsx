@@ -127,7 +127,7 @@ async function EmployeeDashboardContent() {
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-primary/10 hover:opacity-95"
           >
             <AlertOctagon className="h-4 w-4" aria-hidden="true" />
-            Report Issue
+            Raise Ticket
           </Link>
           <Link
             href="/employee/todo"
