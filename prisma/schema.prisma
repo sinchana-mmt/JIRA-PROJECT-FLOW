@@ -1,0 +1,618 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  PROJECT_ASSIGNED
+  COMMENT_ADDED
+  COMMENT_REPLY
+  TASK_PRIORITY_CHANGED
+  TASK_DEADLINE_CHANGED
+  TASK_REASSIGNED
+  TASK_SUBMITTED_FOR_REVIEW
+  TASK_APPROVED
+  TASK_CHANGES_REQUESTED
+  TASK_OVERDUE
+  DAILY_FOLLOWUP_SUBMITTED
+  DAILY_FOLLOWUP_REVIEWED
+  ISSUE_REPORTED
+  ISSUE_ASSIGNED
+  ISSUE_UPDATED
+  ISSUE_RESOLVED
+  STORY_UPDATED
+  BUG_REPORTED
+  BUG_ASSIGNED
+  BUG_UPDATED
+  BUG_SUBMITTED_FOR_REVIEW
+  BUG_REVIEWER_ASSIGNED
+  BUG_CHANGES_REQUESTED
+  BUG_VERIFIED
+  BUG_CLOSED
+}
+
+enum NotificationPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+  CRITICAL
+}
+
+enum TodoStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum IssueType {
+  BLOCKER
+  TECHNICAL_ISSUE
+  TASK_DELAY
+  REQUIREMENT_CLARIFICATION
+  FOLLOW_UP
+  OTHER
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IssueKind {
+  TICKET
+  BUG
+}
+
+enum IssueStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_EMPLOYEE
+  RESOLVED
+  READY_FOR_REVIEW
+  CHANGES_REQUESTED
+  VERIFIED
+  CLOSED
+}
+
+enum FollowUpStatus {
+  SUBMITTED
+  REVIEWED
+  FOLLOW_UP_NEEDED
+  RESOLVED
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users  User[]
+  issues Issue[]
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  name               String?
+  employeeId         String?   @unique
+  email              String    @unique
+  emailVerified      DateTime?
+  passwordHash       String?
+  role               Role      @default(EMPLOYEE)
+  image              String?
+  phone              String?
+  department         String?
+  departmentId       String?
+  designation        String?
+  joiningDate        DateTime? @db.Date
+  isActive           Boolean   @default(true)
+  deletedAt          DateTime?
+  mustChangePassword Boolean   @default(false)
+  invitedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  accounts           Account[]
+  sessions           Session[]
+  departmentRef      Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employeeInvites    EmployeeInvite[]
+  createdProjects    Project[]        @relation("ProjectCreator")
+  projectMemberships ProjectMember[]
+  assignedTasks      Task[]           @relation("TaskAssignee")
+  createdTasks       Task[]           @relation("TaskCreator")
+  projectComments    ProjectComment[]
+  taskComments       TaskComment[]
+  taskHistoryEntries TaskHistory[]
+  activities         Activity[]
+  personalTodos      PersonalTodo[]
+  attachments        Attachment[]
+  notifications      Notification[]
+  dailyFollowUps         DailyFollowUp[] @relation("DailyFollowUpEmployee")
+  reviewedDailyFollowUps DailyFollowUp[] @relation("DailyFollowUpReviewer")
+  reportedIssues         Issue[]         @relation("IssueReporter")
+  assignedIssues         Issue[]         @relation("IssueAssignee")
+  bugReviewsAssigned     Issue[]         @relation("BugReviewer")
+  bugFixSubmissions      Issue[]         @relation("BugSubmitter")
+  bugFixesReviewed       Issue[]         @relation("BugReviewedBy")
+  issueNotes             IssueNote[]
+  issueHistoryEntries    IssueHistory[]
+
+  @@index([role, isActive])
+  @@index([department])
+  @@index([departmentId])
+  @@index([deletedAt])
+  @@index([createdAt])
+}
+
+model EmployeeInvite {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  description String?       @db.Text
+  status      ProjectStatus @default(PLANNING)
+  progress    Int           @default(0)
+  startDate   DateTime?
+  deadline    DateTime?
+  archivedAt  DateTime?
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  createdBy  User             @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  members    ProjectMember[]
+  tasks      Task[]
+  comments    ProjectComment[]
+  attachments Attachment[]
+  activities  Activity[]
+  notifications Notification[]
+  dailyFollowUps DailyFollowUp[]
+  issues        Issue[]
+
+  @@index([status])
+  @@index([deadline])
+  @@index([createdAt])
+  @@index([createdById])
+}
+
+model ProjectMember {
+  id         String   @id @default(cuid())
+  projectId  String
+  userId     String
+  assignedAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@index([projectId])
+}
+
+model TaskCounter {
+  id         String @id
+  lastNumber Int    @default(0)
+}
+
+model Task {
+  id                       String       @id @default(cuid())
+  issueKey                 String       @unique
+  title                    String
+  description              String?      @db.Text
+  status                   TaskStatus   @default(TODO)
+  priority                 TaskPriority @default(MEDIUM)
+  labels                   String[]     @default([])
+  startDate                DateTime?
+  dueDate                  DateTime?
+  progress                 Int          @default(0)
+  syncProgressWithSubtasks Boolean      @default(false)
+  submittedAt              DateTime?
+  reviewedAt               DateTime?
+  reviewNote               String?      @db.Text
+  completedAt              DateTime?
+  projectId                String
+  assigneeId               String?
+  createdById              String
+  parentTaskId             String?
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee       User?           @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy      User            @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  parentTask     Task?           @relation("TaskSubtasks", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  subtasks       Task[]          @relation("TaskSubtasks")
+  comments       TaskComment[]
+  attachments    Attachment[]
+  history        TaskHistory[]
+  activities     Activity[]
+  notifications  Notification[]
+  dailyFollowUps DailyFollowUp[]
+  issues         Issue[]
+
+  @@index([projectId, status])
+  @@index([assigneeId, status])
+  @@index([parentTaskId])
+  @@index([priority])
+  @@index([status])
+  @@index([dueDate])
+  @@index([createdAt])
+}
+
+model TaskHistory {
+  id        String   @id @default(cuid())
+  taskId    String
+  actorId   String
+  field     String
+  action    String
+  oldValue  String?
+  newValue  String?
+  createdAt DateTime @default(now())
+
+  task  Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@index([actorId])
+}
+
+model TaskComment {
+  id        String    @id @default(cuid())
+  content   String    @db.Text
+  taskId    String
+  authorId  String
+  parentId  String?
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  task    Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author  User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  TaskComment?  @relation("TaskCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies TaskComment[] @relation("TaskCommentReplies")
+
+  @@index([taskId, createdAt])
+  @@index([parentId])
+}
+
+model ProjectComment {
+  id        String    @id @default(cuid())
+  content   String    @db.Text
+  projectId String
+  authorId  String
+  parentId  String?
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  ProjectComment?  @relation("ProjectCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies ProjectComment[] @relation("ProjectCommentReplies")
+
+  @@index([projectId, createdAt])
+  @@index([parentId])
+}
+
+model Attachment {
+  id              String         @id @default(cuid())
+  filename        String
+  storageKey      String         @unique
+  mimeType        String
+  fileSize        Int
+  uploaderId      String
+  projectId       String?
+  taskId          String?
+  dailyFollowupId String?
+  issueId         String?
+  createdAt       DateTime       @default(now())
+
+  uploader      User           @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  project       Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  dailyFollowup DailyFollowUp? @relation(fields: [dailyFollowupId], references: [id], onDelete: Cascade)
+  issue         Issue?         @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@index([taskId, createdAt])
+  @@index([dailyFollowupId, createdAt])
+  @@index([issueId, createdAt])
+  @@index([uploaderId])
+}
+
+model Notification {
+  id              String               @id @default(cuid())
+  recipientId     String
+  title           String
+  message         String               @db.Text
+  type            NotificationType
+  priority        NotificationPriority @default(LOW)
+  projectId       String?
+  taskId          String?
+  dailyFollowupId String?
+  issueId         String?
+  dedupeKey       String?              @unique
+  isRead          Boolean              @default(false)
+  createdAt       DateTime             @default(now())
+
+  recipient     User           @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  project       Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  dailyFollowup DailyFollowUp? @relation(fields: [dailyFollowupId], references: [id], onDelete: Cascade)
+  issue         Issue?         @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([issueId])
+}
+
+model WorkspaceSettings {
+  id                      String   @id @default("default")
+  allowBackdatedFollowups Boolean  @default(false)
+  updatedById             String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model DailyFollowUp {
+  id               String         @id @default(cuid())
+  entryDate        DateTime       @db.Date
+  employeeId       String
+  projectId        String
+  taskId           String?
+  reportedIssue    String?        @db.VarChar(200)
+  workCompleted    String         @db.Text
+  workInProgress   String?        @db.Text
+  issuesFaced      String?        @db.Text
+  blockers         String?        @db.Text
+  followUpRequired String?        @db.Text
+  tomorrowsPlan    String?        @db.Text
+  timeSpentMinutes Int?
+  additionalNotes  String?        @db.Text
+  status           FollowUpStatus @default(SUBMITTED)
+  adminNote        String?        @db.Text
+  reviewedById     String?
+  reviewedAt       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  employee      User           @relation("DailyFollowUpEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewedBy    User?          @relation("DailyFollowUpReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  attachments   Attachment[]
+  notifications Notification[]
+
+  @@index([employeeId, entryDate])
+  @@index([projectId, entryDate])
+  @@index([entryDate])
+  @@index([status, entryDate])
+}
+
+model Activity {
+  id          String   @id @default(cuid())
+  category    String
+  action      String
+  oldValue    String?
+  newValue    String?
+  description String?  @db.Text
+  actorId     String
+  projectId   String?
+  taskId      String?
+  issueId     String?
+  createdAt   DateTime @default(now())
+
+  actor   User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task    Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  issue   Issue?   @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@index([taskId, createdAt])
+  @@index([issueId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}
+
+model PersonalTodo {
+  id          String       @id @default(cuid())
+  title       String
+  description String?      @db.Text
+  notes       String?      @db.Text
+  priority    TaskPriority @default(MEDIUM)
+  status      TodoStatus   @default(PENDING)
+  isCompleted Boolean      @default(false)
+  dueDate     DateTime?
+  userId      String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isCompleted])
+  @@index([userId, status])
+  @@index([userId, priority])
+  @@index([userId, createdAt])
+}
+
+model Issue {
+  id                   String        @id @default(cuid())
+  kind                 IssueKind     @default(TICKET)
+  ticketKey            String?       @unique
+  title                String
+  description          String        @db.Text
+  issueType            IssueType     @default(FOLLOW_UP)
+  priority             IssuePriority @default(MEDIUM)
+  status               IssueStatus   @default(OPEN)
+  progress             Int           @default(0)
+  notes                String?       @db.Text
+  reproductionSteps    String?       @db.Text
+  expectedResult       String?       @db.Text
+  actualResult         String?       @db.Text
+  resolutionDetails    String?       @db.Text
+  departmentId         String?
+  projectId            String?
+  taskId               String?
+  reportedById         String
+  assignedToId         String?
+  reviewerId           String?
+  submittedById        String?
+  submittedForReviewAt DateTime?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  reviewComment        String?       @db.Text
+  reviewDecision       String?
+  resolvedAt           DateTime?
+  closedAt             DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  department    Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  project       Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  reportedBy    User           @relation("IssueReporter", fields: [reportedById], references: [id], onDelete: Cascade)
+  assignedTo    User?          @relation("IssueAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  reviewer      User?          @relation("BugReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  submittedBy   User?          @relation("BugSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy    User?          @relation("BugReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  attachments   Attachment[]
+  issueNotes    IssueNote[]
+  history       IssueHistory[]
+  activities    Activity[]
+  notifications Notification[]
+
+  @@index([kind, status])
+  @@index([kind, projectId])
+  @@index([status])
+  @@index([priority])
+  @@index([issueType])
+  @@index([departmentId, status])
+  @@index([reportedById])
+  @@index([assignedToId])
+  @@index([reviewerId])
+  @@index([projectId])
+  @@index([taskId])
+  @@index([createdAt])
+}
+
+model IssueNote {
+  id        String   @id @default(cuid())
+  issueId   String
+  authorId  String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  issue  Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([issueId, createdAt])
+  @@index([authorId])
+}
+
+model IssueHistory {
+  id        String   @id @default(cuid())
+  issueId   String
+  actorId   String
+  field     String
+  action    String
+  oldValue  String?
+  newValue  String?
+  createdAt DateTime @default(now())
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actor User  @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([issueId, createdAt])
+  @@index([actorId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}

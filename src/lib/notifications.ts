@@ -1,0 +1,238 @@
+import "server-only";
+import {
+  NotificationPriority,
+  NotificationType,
+  Role,
+  type Prisma,
+} from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import {
+  createNotifications,
+  runOverdueTaskDetection,
+  type NotificationDbClient,
+  type OverdueDetectionResult,
+} from "@/lib/overdue-detector";
+import type {
+  HeaderNotificationsData,
+  NotificationFilter,
+  SerializedNotification,
+} from "@/lib/notifications-types";
+
+const notificationSelect = {
+  id: true,
+  title: true,
+  message: true,
+  type: true,
+  priority: true,
+  projectId: true,
+  taskId: true,
+  dailyFollowupId: true,
+  issueId: true,
+  isRead: true,
+  createdAt: true,
+  project: {
+    select: {
+      name: true,
+    },
+  },
+  task: {
+    select: {
+      issueKey: true,
+      title: true,
+    },
+  },
+  issue: {
+    select: {
+      title: true,
+      ticketKey: true,
+    },
+  },
+} satisfies Prisma.NotificationSelect;
+
+type NotificationRow = Prisma.NotificationGetPayload<{
+  select: typeof notificationSelect;
+}>;
+
+function serializeNotification(row: NotificationRow): SerializedNotification {
+  return {
+    id: row.id,
+    title: row.title,
+    message: row.message,
+    type: row.type,
+    priority: row.priority,
+    projectId: row.projectId,
+    projectName: row.project?.name ?? null,
+    taskId: row.taskId,
+    taskIssueKey: row.task?.issueKey ?? null,
+    taskTitle: row.task?.title ?? null,
+    dailyFollowupId: row.dailyFollowupId,
+    issueId: row.issueId,
+    issueTicketKey: row.issue?.ticketKey ?? null,
+    issueTitle: row.issue?.title ?? null,
+    isRead: row.isRead,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export interface NotifyUsersOptions {
+  recipientIds: string[];
+  actorId?: string | null;
+  title: string;
+  message: string;
+  type: NotificationType;
+  priority?: NotificationPriority;
+  projectId?: string | null;
+  taskId?: string | null;
+  dailyFollowupId?: string | null;
+  issueId?: string | null;
+  dedupePrefix?: string | null;
+  db?: NotificationDbClient;
+}
+
+export async function notifyUsers(
+  options: NotifyUsersOptions,
+): Promise<{ createdCount: number }> {
+  return createNotifications({
+    recipientIds: options.recipientIds,
+    actorId: options.actorId,
+    title: options.title,
+    message: options.message,
+    type: options.type,
+    priority: options.priority,
+    projectId: options.projectId,
+    taskId: options.taskId,
+    dailyFollowupId: options.dailyFollowupId,
+    issueId: options.issueId,
+    dedupePrefix: options.dedupePrefix,
+    db: options.db ?? prisma,
+  });
+}
+
+export async function getActiveAdminIds(
+  db: NotificationDbClient = prisma,
+): Promise<string[]> {
+  const admins = await db.user.findMany({
+    where: {
+      role: Role.ADMIN,
+      isActive: true,
+    },
+    select: { id: true },
+  });
+  return admins.map((admin) => admin.id);
+}
+
+export async function getHeaderNotifications(
+  userId: string,
+  limit = 8,
+): Promise<HeaderNotificationsData> {
+  const [unreadCount, rows] = await Promise.all([
+    prisma.notification.count({
+      where: {
+        recipientId: userId,
+        isRead: false,
+      },
+    }),
+    prisma.notification.findMany({
+      where: { recipientId: userId },
+      select: notificationSelect,
+      orderBy: [{ createdAt: "desc" }],
+      take: limit,
+    }),
+  ]);
+
+  return {
+    unreadCount,
+    items: rows.map(serializeNotification),
+  };
+}
+
+export interface PaginatedNotifications {
+  items: SerializedNotification[];
+  total: number;
+  unreadCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export async function listUserNotifications(
+  userId: string,
+  options: {
+    filter?: NotificationFilter;
+    page?: number;
+    pageSize?: number;
+  } = {},
+): Promise<PaginatedNotifications> {
+  const filter: NotificationFilter =
+    options.filter === "unread" ? "unread" : "all";
+  const pageSize = Math.min(Math.max(options.pageSize ?? 15, 1), 50);
+  const requestedPage = Math.max(options.page ?? 1, 1);
+
+  const where: Prisma.NotificationWhereInput = {
+    recipientId: userId,
+    ...(filter === "unread" ? { isRead: false } : {}),
+  };
+
+  const [total, unreadCount] = await Promise.all([
+    prisma.notification.count({ where }),
+    prisma.notification.count({
+      where: { recipientId: userId, isRead: false },
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+
+  const rows = await prisma.notification.findMany({
+    where,
+    select: notificationSelect,
+    orderBy: [{ createdAt: "desc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+  });
+
+  return {
+    items: rows.map(serializeNotification),
+    total,
+    unreadCount,
+    page,
+    pageSize,
+    totalPages,
+  };
+}
+
+export async function markNotificationAsRead(
+  userId: string,
+  notificationId: string,
+): Promise<boolean> {
+  const result = await prisma.notification.updateMany({
+    where: {
+      id: notificationId,
+      recipientId: userId,
+      isRead: false,
+    },
+    data: { isRead: true },
+  });
+
+  return result.count > 0;
+}
+
+export async function markAllNotificationsAsRead(
+  userId: string,
+): Promise<number> {
+  const result = await prisma.notification.updateMany({
+    where: {
+      recipientId: userId,
+      isRead: false,
+    },
+    data: { isRead: true },
+  });
+
+  return result.count;
+}
+
+export async function detectAndNotifyOverdueTasks(
+  now: Date = new Date(),
+): Promise<OverdueDetectionResult> {
+  return runOverdueTaskDetection(prisma, now);
+}
