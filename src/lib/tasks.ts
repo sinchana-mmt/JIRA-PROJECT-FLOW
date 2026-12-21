@@ -199,15 +199,21 @@ export interface TaskDetailResult {
 export async function generateNextIssueKey(
   tx: Prisma.TransactionClient
 ): Promise<string> {
+  const maxRows = await tx.$queryRaw<Array<{ maxNum: number | null }>>`
+    SELECT MAX(CAST(SUBSTRING("issueKey" FROM 4) AS INTEGER)) AS "maxNum"
+    FROM "Task"
+    WHERE "issueKey" ~ '^PF-[0-9]+$'
+  `;
+  const currentMax = Number(maxRows[0]?.maxNum ?? 0);
   const rows = await tx.$queryRaw<Array<{ lastNumber: number }>>`
     INSERT INTO "TaskCounter" ("id", "lastNumber")
-    VALUES ('PF', 1)
+    VALUES ('PF', ${currentMax + 1})
     ON CONFLICT ("id")
-    DO UPDATE SET "lastNumber" = "TaskCounter"."lastNumber" + 1
+    DO UPDATE SET "lastNumber" = GREATEST("TaskCounter"."lastNumber", ${currentMax}) + 1
     RETURNING "lastNumber"
   `;
 
-  const nextSeq = rows[0]?.lastNumber ?? 1;
+  const nextSeq = rows[0]?.lastNumber ?? currentMax + 1;
   return formatIssueKey(nextSeq);
 }
 

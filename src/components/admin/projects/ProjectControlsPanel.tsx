@@ -8,13 +8,11 @@ import {
   archiveProjectAction,
   changeProjectStatusAction,
   updateProjectDeadlineAction,
-  updateProjectProgressAction,
 } from "@/app/actions/projects";
 
 interface ProjectControlsPanelProps {
   projectId: string;
   currentStatus: ProjectStatus;
-  currentProgress: number;
   currentDeadlineInput: string;
 }
 
@@ -34,12 +32,10 @@ const STATUS_OPTIONS: Array<{ value: ProjectStatus; label: string }> = [
 export function ProjectControlsPanel({
   projectId,
   currentStatus,
-  currentProgress,
   currentDeadlineInput,
 }: ProjectControlsPanelProps) {
   const router = useRouter();
   const [status, setStatus] = useState<ProjectStatus>(currentStatus);
-  const [progressInput, setProgressInput] = useState<string>(String(currentProgress));
   const [deadline, setDeadline] = useState(currentDeadlineInput);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,26 +53,6 @@ export function ProjectControlsPanel({
         return;
       }
       setFeedback("Status updated.");
-      router.refresh();
-    });
-  };
-
-  const handleProgressSave = () => {
-    const numeric = Number(progressInput);
-    if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100 || !Number.isInteger(numeric)) {
-      setError("Progress must be a whole percentage between 0 and 100.");
-      setFeedback(null);
-      return;
-    }
-    setError(null);
-    setFeedback(null);
-    startTransition(async () => {
-      const res = await updateProjectProgressAction(projectId, numeric);
-      if (!res.success) {
-        setError(res.error ?? "Unable to update progress.");
-        return;
-      }
-      setFeedback(`Progress saved (${numeric}%).`);
       router.refresh();
     });
   };
@@ -109,8 +85,6 @@ export function ProjectControlsPanel({
       router.refresh();
     });
   };
-
-  const clampedPreview = Math.min(100, Math.max(0, Number(progressInput) || 0));
 
   return (
     <section className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-4">
@@ -171,47 +145,6 @@ export function ProjectControlsPanel({
               Save
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Inline Editable Progress (0-100%) */}
-      <div className="rounded-xl border border-border bg-background p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <label
-            htmlFor="quick-project-progress"
-            className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-          >
-            Project Progress (0–100%)
-          </label>
-          <span className="font-mono text-xs font-bold text-foreground">
-            {clampedPreview}%
-          </span>
-        </div>
-        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white">
-          <div
-            className="h-full rounded-full bg-accent transition-all"
-            style={{ width: `${clampedPreview}%` }}
-          />
-        </div>
-        <div className="mt-2.5 flex items-center gap-2">
-          <input
-            id="quick-project-progress"
-            type="number"
-            min={0}
-            max={100}
-            step={1}
-            value={progressInput}
-            onChange={(e) => setProgressInput(e.target.value)}
-            className="w-24 rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-semibold text-foreground focus:border-accent focus:outline-none"
-          />
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={handleProgressSave}
-            className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
-          >
-            Save Progress
-          </button>
         </div>
       </div>
 

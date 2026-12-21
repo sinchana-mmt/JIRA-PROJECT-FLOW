@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-const optionalHttpUrlSchema = z
+const LOCAL_AVATAR_URL_PATTERN = /^\/api\/avatars\/[a-f0-9-]{36}\.jpg$/i;
+
+const optionalAvatarImageSchema = z
   .string()
   .trim()
   .optional()
@@ -8,14 +10,22 @@ const optionalHttpUrlSchema = z
   .refine(
     (value) => {
       if (!value) return true;
+      if (LOCAL_AVATAR_URL_PATTERN.test(value)) return true;
       try {
         const parsed = new URL(value);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
+        return (
+          parsed.protocol === "https:" &&
+          (parsed.hostname.endsWith(".googleusercontent.com") ||
+            parsed.hostname === "lh3.googleusercontent.com")
+        );
       } catch {
         return false;
       }
     },
-    { message: "Profile image must be a valid http:// or https:// URL." }
+    {
+      message:
+        "Please upload a valid JPG profile picture (below 10 MB).",
+    }
   );
 
 const employeeCodeSchema = z
@@ -91,7 +101,7 @@ export const createEmployeeSchema = z
     department: departmentSchema,
     designation: designationSchema,
     joiningDate: joiningDateSchema,
-    image: optionalHttpUrlSchema,
+    image: optionalAvatarImageSchema,
     isActive: z
       .union([z.boolean(), z.enum(["true", "false"])])
       .transform((value) => value === true || value === "true"),
@@ -137,7 +147,7 @@ export const updateEmployeeSchema = z.object({
   department: departmentSchema,
   designation: designationSchema,
   joiningDate: joiningDateSchema,
-  image: optionalHttpUrlSchema,
+  image: optionalAvatarImageSchema,
   isActive: z
     .union([z.boolean(), z.enum(["true", "false"])])
     .transform((value) => value === true || value === "true"),
@@ -150,7 +160,7 @@ export const updateEmployeeProfileSchema = z.object({
     .min(2, "Full name must be at least 2 characters.")
     .max(80, "Full name must be 80 characters or fewer."),
   phone: optionalPhoneSchema,
-  image: optionalHttpUrlSchema,
+  image: optionalAvatarImageSchema,
 });
 
 export const acceptInviteSchema = z

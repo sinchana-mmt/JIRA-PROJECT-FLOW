@@ -13,6 +13,10 @@ import {
   TodoStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type {
+  AttachmentItem,
+  SerializedCommentNode,
+} from "@/lib/collaboration";
 import type { TaskDueFilter, TaskPriorityFilter, TaskStatusFilter } from "@/lib/tasks";
 
 export interface EmployeeDashboardData {
@@ -39,6 +43,7 @@ export interface EmployeeDashboardData {
     projectName: string;
     priority: TaskPriority;
     status: TaskStatus;
+    progress: number;
     dueDate: Date | null;
     isOverdue: boolean;
   }>;
@@ -104,6 +109,15 @@ export interface EmployeeDashboardData {
   }>;
 }
 
+export interface EmployeeTaskActivityItem {
+  id: string;
+  category: string;
+  action: string;
+  description: string | null;
+  actorName: string;
+  createdAt: Date;
+}
+
 export interface EmployeeTaskItem {
   id: string;
   issueKey: string;
@@ -112,6 +126,32 @@ export interface EmployeeTaskItem {
   labels: string[];
   status: TaskStatus;
   priority: TaskPriority;
+  reviewNote: string | null;
+  dueDate: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  project: {
+    id: string;
+    name: string;
+  };
+  createdBy: {
+    name: string | null;
+    email: string;
+  };
+  comments: SerializedCommentNode[];
+  attachments: AttachmentItem[];
+  activities: EmployeeTaskActivityItem[];
+}
+
+export interface EmployeeKanbanTaskItem {
+  id: string;
+  issueKey: string;
+  title: string;
+  description: string | null;
+  labels: string[];
+  status: TaskStatus;
+  priority: TaskPriority;
+  progress: number;
   dueDate: Date | null;
   createdAt: Date;
   project: {
@@ -215,6 +255,7 @@ export async function getEmployeeDashboardData(
         title: true,
         priority: true,
         status: true,
+        progress: true,
         dueDate: true,
         project: { select: { name: true } },
       },
@@ -329,6 +370,7 @@ export async function getEmployeeDashboardData(
     projectName: t.project.name,
     priority: t.priority,
     status: t.status,
+    progress: t.progress,
     dueDate: t.dueDate,
     isOverdue: Boolean(
       t.status !== TaskStatus.DONE && t.dueDate && t.dueDate.getTime() < now.getTime()
@@ -492,9 +534,81 @@ export async function listEmployeeAssignedTasks(query: {
         labels: true,
         status: true,
         priority: true,
+        reviewNote: true,
         dueDate: true,
         createdAt: true,
+        updatedAt: true,
         project: { select: { id: true, name: true } },
+        createdBy: { select: { name: true, email: true } },
+        comments: {
+          where: { parentId: null },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            content: true,
+            parentId: true,
+            editedAt: true,
+            createdAt: true,
+            author: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                image: true,
+                role: true,
+              },
+            },
+            replies: {
+              orderBy: { createdAt: "asc" },
+              select: {
+                id: true,
+                content: true,
+                parentId: true,
+                editedAt: true,
+                createdAt: true,
+                author: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    image: true,
+                    role: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        attachments: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            filename: true,
+            mimeType: true,
+            fileSize: true,
+            createdAt: true,
+            uploader: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                image: true,
+              },
+            },
+          },
+        },
+        activities: {
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: {
+            id: true,
+            category: true,
+            action: true,
+            description: true,
+            createdAt: true,
+            actor: { select: { name: true, email: true } },
+          },
+        },
       },
     }),
     prisma.projectMember.findMany({
@@ -504,7 +618,34 @@ export async function listEmployeeAssignedTasks(query: {
   ]);
 
   return {
-    tasks,
+    tasks: tasks.map((t) => ({
+      id: t.id,
+      issueKey: t.issueKey,
+      title: t.title,
+      description: t.description,
+      labels: t.labels,
+      status: t.status,
+      priority: t.priority,
+      reviewNote: t.reviewNote,
+      dueDate: t.dueDate,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+      project: t.project,
+      createdBy: t.createdBy,
+      comments: t.comments.map((c) => ({
+        ...c,
+        replies: c.replies.map((r) => ({ ...r, replies: [] })),
+      })),
+      attachments: t.attachments,
+      activities: t.activities.map((a) => ({
+        id: a.id,
+        category: a.category,
+        action: a.action,
+        description: a.description,
+        actorName: a.actor.name ?? a.actor.email,
+        createdAt: a.createdAt,
+      })),
+    })),
     projects: memberships.map((m) => m.project),
   };
 }
@@ -514,7 +655,7 @@ export async function listEmployeeAssignedTasks(query: {
  */
 export async function getEmployeeKanbanTasks(
   userId: string
-): Promise<EmployeeTaskItem[]> {
+): Promise<EmployeeKanbanTaskItem[]> {
   return prisma.task.findMany({
     where: { assigneeId: userId },
     orderBy: [{ priority: "desc" }, { dueDate: "asc" }, { createdAt: "desc" }],
@@ -526,6 +667,7 @@ export async function getEmployeeKanbanTasks(
       labels: true,
       status: true,
       priority: true,
+      progress: true,
       dueDate: true,
       createdAt: true,
       project: { select: { id: true, name: true } },

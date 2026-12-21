@@ -84,7 +84,7 @@ export function LoginForm({
               autoComplete="email"
               required
               placeholder="name@company.com"
-              className="w-full rounded-xl border border-border bg-white py-2.5 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
+              className="w-full rounded-xl border border-border bg-background/40 py-2.5 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 transition-colors focus:border-accent focus:bg-white focus:outline-none focus:ring-2 focus:ring-ring/20"
             />
           </div>
           {state.fieldErrors?.email?.[0] && (
@@ -119,7 +119,7 @@ export function LoginForm({
               autoComplete="current-password"
               required
               placeholder="Enter your password"
-              className="w-full rounded-xl border border-border bg-white py-2.5 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
+              className="w-full rounded-xl border border-border bg-background/40 py-2.5 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 transition-colors focus:border-accent focus:bg-white focus:outline-none focus:ring-2 focus:ring-ring/20"
             />
             <button
               type="button"
@@ -142,7 +142,7 @@ export function LoginForm({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/10 transition-all duration-150 hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-primary/10 transition-all duration-150 hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isPending ? (
             <>
@@ -158,28 +158,22 @@ export function LoginForm({
         </button>
       </form>
 
-      <div className="relative flex items-center py-1">
-        <div className="flex-grow border-t border-border" />
-        <span className="mx-3 shrink text-xs font-medium text-muted-foreground/80">
-          or continue with
-        </span>
-        <div className="flex-grow border-t border-border" />
-      </div>
+      {googleConfigured && (
+        <>
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-border" />
+            <span className="mx-3 shrink text-xs font-medium text-muted-foreground/80">
+              or continue with
+            </span>
+            <div className="flex-grow border-t border-border" />
+          </div>
 
-      <GoogleAuthButton
-        label="Continue with Google"
-        configured={googleConfigured}
-      />
-
-      <p className="text-center text-xs text-muted-foreground">
-        Don&apos;t have an account?{" "}
-        <Link
-          href="/register"
-          className="font-semibold text-accent hover:text-foreground"
-        >
-          Create an account
-        </Link>
-      </p>
+          <GoogleAuthButton
+            label="Continue with Google"
+            configured={googleConfigured}
+          />
+        </>
+      )}
     </div>
   );
 }

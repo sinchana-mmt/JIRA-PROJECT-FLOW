@@ -182,6 +182,7 @@ async function EmployeeProfileContent() {
       <EmployeeProfileClient
         initialData={{
           name: user.name ?? "",
+          email: user.email,
           phone: user.phone ?? "",
           image: user.image ?? "",
         }}

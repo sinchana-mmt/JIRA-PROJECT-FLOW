@@ -399,3 +399,55 @@ export function validateAttachmentFile(params: {
     canonicalMime: ALLOWED_EXTENSION_MIME_MAP[ext],
   };
 }
+
+export const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Validates profile picture uploads strictly as JPG/JPEG images smaller than 10 MB.
+ */
+export function validateJpgProfilePicture(params: {
+  filename: string;
+  mimeType?: string;
+  buffer: Buffer;
+}): { valid: true } | { valid: false; error: string } {
+  if (params.buffer.length === 0) {
+    return { valid: false, error: "Uploaded JPG image is empty." };
+  }
+
+  if (params.buffer.length >= MAX_AVATAR_BYTES) {
+    return {
+      valid: false,
+      error: "Profile picture must be smaller than 10 MB.",
+    };
+  }
+
+  const sanitized = sanitizeFilename(params.filename);
+  const ext = path.posix.extname(sanitized).replace(".", "").toLowerCase();
+  if (ext !== "jpg" && ext !== "jpeg") {
+    return {
+      valid: false,
+      error: "Only JPG/JPEG files are allowed for profile pictures.",
+    };
+  }
+
+  const normalizedMime = params.mimeType?.trim().toLowerCase();
+  if (
+    normalizedMime &&
+    normalizedMime !== "image/jpeg" &&
+    normalizedMime !== "image/jpg"
+  ) {
+    return {
+      valid: false,
+      error: "Only JPG/JPEG image files are allowed for profile pictures.",
+    };
+  }
+
+  if (!startsWithBytes(params.buffer, [0xff, 0xd8, 0xff])) {
+    return {
+      valid: false,
+      error: "Uploaded file is not a valid JPG image.",
+    };
+  }
+
+  return { valid: true };
+}

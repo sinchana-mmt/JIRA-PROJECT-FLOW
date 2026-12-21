@@ -4,7 +4,6 @@ import { useActionState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Image as ImageIcon,
   Loader2,
   Phone,
   Save,
@@ -14,10 +13,12 @@ import {
   updateEmployeeProfileAction,
   type EmployeeFormState,
 } from "@/app/actions/employees";
+import { ProfilePictureUpload } from "@/components/shared/ProfilePictureUpload";
 
 interface EmployeeProfileClientProps {
   initialData: {
     name: string;
+    email: string;
     phone: string;
     image: string;
   };
@@ -26,8 +27,8 @@ interface EmployeeProfileClientProps {
 const INITIAL_STATE: EmployeeFormState = {};
 
 /**
- * Allows the logged-in employee to update only permitted personal details
- * (name, phone number, profile image URL).
+ * Allows the logged-in employee to update permitted personal details
+ * (name, phone number, and JPG profile picture below 10 MB).
  */
 export function EmployeeProfileClient({
   initialData,
@@ -44,9 +45,9 @@ export function EmployeeProfileClient({
           Update Personal Details
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          You may update your display name, phone number, and profile image URL.
-          Employee ID, email, department, designation, and role are managed by
-          your administrator.
+          You may update your display name, phone number, and JPG profile
+          picture (below 10 MB). Employee ID, email, department, designation,
+          and role are managed by your administrator.
         </p>
       </div>
 
@@ -131,32 +132,20 @@ export function EmployeeProfileClient({
         </div>
 
         <div>
-          <label
-            htmlFor="profile-image"
-            className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
-          >
-            Profile Image URL{" "}
-            <span className="font-normal text-muted-foreground/80">(Optional)</span>
-          </label>
-          <div className="relative mt-1.5">
-            <ImageIcon
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground/80"
-              aria-hidden="true"
-            />
-            <input
-              id="profile-image"
-              name="image"
-              type="url"
-              defaultValue={initialData.image}
-              placeholder="https://example.com/avatar.jpg"
-              className="w-full rounded-xl border border-border bg-white py-2.5 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
-            />
-          </div>
-          {state.fieldErrors?.image?.[0] && (
-            <p className="mt-1 text-xs text-destructive">
-              {state.fieldErrors.image[0]}
-            </p>
-          )}
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/85">
+            Profile Picture{" "}
+            <span className="font-normal text-muted-foreground/80">
+              (JPG below 10 MB)
+            </span>
+          </span>
+          <ProfilePictureUpload
+            name={initialData.name}
+            email={initialData.email}
+            initialImage={initialData.image}
+            inputName="image"
+            autoSaveSelf
+            errorText={state.fieldErrors?.image?.[0]}
+          />
         </div>
 
         <div className="flex justify-end border-t border-border pt-4">

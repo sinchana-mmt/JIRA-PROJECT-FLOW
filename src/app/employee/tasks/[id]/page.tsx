@@ -13,10 +13,9 @@ import { getTaskById } from "@/lib/tasks";
 import { isTaskOverdue } from "@/lib/task-utils";
 import { TaskPriorityBadge } from "@/components/admin/tasks/TaskBadges";
 import { EmployeeTaskWorkPanel } from "@/components/employee/EmployeeTaskWorkPanel";
+import { EmployeeTaskCollaborationIcons } from "@/components/employee/EmployeeTaskCollaborationIcons";
 import { StoryMainAndProgressSection } from "@/components/tasks/StoryInteractiveSection";
 import { ActivityHistoryDropdown } from "@/components/shared/ActivityHistoryDropdown";
-import { CommentsSection } from "@/components/collaboration/CommentsSection";
-import { AttachmentsSection } from "@/components/collaboration/AttachmentsSection";
 import { getAttachmentsForTarget, getThreadedComments } from "@/lib/collaboration";
 import { getStorageStatus } from "@/lib/storage";
 
@@ -36,11 +35,19 @@ function formatDate(date: Date | null): string {
 
 async function EmployeeTaskDetailContent({
   paramsPromise,
+  searchParamsPromise,
 }: {
   paramsPromise: Promise<{ id: string }>;
+  searchParamsPromise: Promise<{ open?: string }>;
 }) {
   const employee = await requireRole(Role.EMPLOYEE);
-  const { id } = await paramsPromise;
+  const [{ id }, query] = await Promise.all([paramsPromise, searchParamsPromise]);
+  const initialPanel =
+    query.open === "comments"
+      ? "comments"
+      : query.open === "attachments"
+        ? "attachments"
+        : null;
 
   const [detail, threadedComments, attachments] = await Promise.all([
     getTaskById(id, {
@@ -95,23 +102,18 @@ async function EmployeeTaskDetailContent({
             subtasks={subtasks}
             canEditStory={permissions.canEditStory}
             overdue={overdue}
-          />
-
-          <CommentsSection
-            targetType="task"
-            targetId={task.id}
-            currentUserId={employee.id}
-            currentUserRole={employee.role}
-            comments={threadedComments}
-          />
-
-          <AttachmentsSection
-            targetType="task"
-            targetId={task.id}
-            currentUserId={employee.id}
-            currentUserRole={employee.role}
-            attachments={attachments}
-            storageStatus={storageStatus}
+            showProgress={false}
+            cardFooter={
+              <EmployeeTaskCollaborationIcons
+                taskId={task.id}
+                currentUserId={employee.id}
+                currentUserRole={employee.role}
+                comments={threadedComments}
+                attachments={attachments}
+                storageStatus={storageStatus}
+                initialPanel={initialPanel}
+              />
+            }
           />
         </div>
 
@@ -183,6 +185,8 @@ async function EmployeeTaskDetailContent({
           <EmployeeTaskWorkPanel
             taskId={task.id}
             status={task.status}
+            progress={task.progress}
+            syncProgressWithSubtasks={task.syncProgressWithSubtasks}
             isAssignee={isAssignee}
           />
         </div>
@@ -199,8 +203,10 @@ async function EmployeeTaskDetailContent({
 
 export default function EmployeeTaskDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ open?: string }>;
 }) {
   return (
     <Suspense
@@ -208,7 +214,10 @@ export default function EmployeeTaskDetailsPage({
         <div className="h-64 animate-pulse rounded-2xl bg-secondary" />
       }
     >
-      <EmployeeTaskDetailContent paramsPromise={params} />
+      <EmployeeTaskDetailContent
+        paramsPromise={params}
+        searchParamsPromise={searchParams}
+      />
     </Suspense>
   );
 }

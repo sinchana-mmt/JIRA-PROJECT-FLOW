@@ -133,6 +133,7 @@ export function ProjectForm({
         {isEdit && initialData && (
           <input type="hidden" name="projectId" value={initialData.id} />
         )}
+        <input type="hidden" name="progress" value={initialData?.progress ?? 0} />
 
         {/* Hidden inputs ensure controlled member selections survive filtering */}
         {selectedIds.map((id) => (
@@ -190,8 +191,8 @@ export function ProjectForm({
           )}
         </div>
 
-        {/* Dates, Status & Progress */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Dates & Status */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           <div>
             <label
               htmlFor="project-start-date"
@@ -265,29 +266,6 @@ export function ProjectForm({
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="project-progress"
-              className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
-            >
-              Progress (%)
-            </label>
-            <input
-              id="project-progress"
-              name="progress"
-              type="number"
-              min={0}
-              max={100}
-              defaultValue={initialData?.progress ?? 0}
-              className="mt-1.5 w-full rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
-            />
-            {state.fieldErrors?.progress?.[0] && (
-              <p className="mt-1 text-xs text-destructive">
-                {state.fieldErrors.progress[0]}
-              </p>
-            )}
           </div>
         </div>
 

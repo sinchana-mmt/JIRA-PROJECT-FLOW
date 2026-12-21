@@ -18,6 +18,7 @@ import { getWorkspaceFollowUpSettings } from "@/lib/daily-followup";
 import { prisma } from "@/lib/prisma";
 import { getStorageStatus } from "@/lib/storage";
 import { UserAvatar } from "@/components/UserAvatar";
+import { ProfilePictureUpload } from "@/components/shared/ProfilePictureUpload";
 import { FollowUpPolicyToggle } from "@/components/admin/FollowUpPolicyToggle";
 
 export const metadata: Metadata = {
@@ -140,6 +141,19 @@ async function AdminSettingsContent() {
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
+        </div>
+
+        <div className="mt-5 border-t border-border pt-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Admin Profile Picture (JPG below 10 MB)
+          </p>
+          <ProfilePictureUpload
+            name={admin.name}
+            email={admin.email}
+            initialImage={admin.image}
+            autoSaveSelf
+            compact
+          />
         </div>
       </section>
 

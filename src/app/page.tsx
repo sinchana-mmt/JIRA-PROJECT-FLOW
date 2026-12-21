@@ -1,25 +1,65 @@
-import { Navbar } from "@/components/landing/Navbar";
-import { Hero } from "@/components/landing/Hero";
-import { Features } from "@/components/landing/Features";
-import { HowItWorks } from "@/components/landing/HowItWorks";
-import { ProductShowcase } from "@/components/landing/ProductShowcase";
-import { Benefits } from "@/components/landing/Benefits";
-import { CallToAction } from "@/components/landing/CallToAction";
-import { Footer } from "@/components/landing/Footer";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import {
+  AUTH_ERROR_MESSAGES,
+  LoginLandingView,
+} from "@/components/auth/LoginLandingView";
+import { getCurrentUser, getRoleHomePath } from "@/lib/auth";
+import { isGoogleOAuthConfigured } from "@/lib/env";
 
-export default function HomePage() {
+export const metadata: Metadata = {
+  title: "Login — ProjectFlow",
+  description: "Your workspace for projects and team collaboration.",
+};
+
+interface HomeSearchParams {
+  registered?: string;
+  invited?: string;
+  error?: string;
+}
+
+async function HomeLoginContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<HomeSearchParams>;
+}) {
+  const user = await getCurrentUser();
+  if (user) {
+    redirect(getRoleHomePath(user.role));
+  }
+
+  const params = await searchParamsPromise;
+  const registered = params.registered === "1";
+  const invited = params.invited === "1";
+  const errorMessage = params.error
+    ? AUTH_ERROR_MESSAGES[params.error] ?? "Unable to sign in. Please try again."
+    : undefined;
+
   return (
-    <div className="flex min-h-screen flex-col bg-white text-foreground">
-      <Navbar />
-      <main className="flex-1">
-        <Hero />
-        <Features />
-        <HowItWorks />
-        <ProductShowcase />
-        <Benefits />
-        <CallToAction />
-      </main>
-      <Footer />
-    </div>
+    <LoginLandingView
+      registered={registered}
+      invited={invited}
+      errorMessage={errorMessage}
+      googleConfigured={isGoogleOAuthConfigured()}
+    />
+  );
+}
+
+export default function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<HomeSearchParams>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background px-4 text-sm text-muted-foreground">
+          Loading ProjectFlow...
+        </div>
+      }
+    >
+      <HomeLoginContent searchParamsPromise={searchParams} />
+    </Suspense>
   );
 }

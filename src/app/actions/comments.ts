@@ -26,6 +26,8 @@ function revalidateCollaborationPaths(
 ) {
   revalidatePath("/admin", "layout");
   revalidatePath("/employee", "layout");
+  revalidatePath("/admin/tasks");
+  revalidatePath("/employee/tasks");
   revalidatePath("/admin/notifications");
   revalidatePath("/employee/notifications");
   if (projectId) {
@@ -184,20 +186,42 @@ export async function createCommentAction(
 
     const adminIds = await getActiveAdminIds(tx);
     const stakeholderIds = new Set<string>(adminIds);
+    let taskNameForPreview = targetLabel;
 
     if (targetType === "task" && access.taskId) {
       const taskRecord = await tx.task.findUnique({
         where: { id: access.taskId },
         select: {
+          title: true,
           assigneeId: true,
           createdById: true,
+          project: {
+            select: {
+              members: {
+                where: {
+                  user: {
+                    isActive: true,
+                    deletedAt: null,
+                  },
+                },
+                select: { userId: true },
+              },
+            },
+          },
         },
       });
       if (taskRecord) {
+        taskNameForPreview = `${targetLabel} (${taskRecord.title})`;
         if (taskRecord.assigneeId) stakeholderIds.add(taskRecord.assigneeId);
         stakeholderIds.add(taskRecord.createdById);
+        for (const member of taskRecord.project.members) {
+          stakeholderIds.add(member.userId);
+        }
       }
     }
+
+    const commentPreview =
+      content.length > 140 ? `${content.slice(0, 137)}...` : content;
 
     if (resolvedParentId && parentAuthorId) {
       if (parentAuthorId !== user.id) {
@@ -205,8 +229,8 @@ export async function createCommentAction(
           db: tx,
           recipientIds: [parentAuthorId],
           actorId: user.id,
-          title: `New reply on ${targetLabel}`,
-          message: `${actorName} replied to your comment on ${targetLabel}.`,
+          title: `New reply on ${taskNameForPreview}`,
+          message: `${actorName} replied on "${taskNameForPreview}": ${commentPreview}`,
           type: NotificationType.COMMENT_REPLY,
           priority: NotificationPriority.LOW,
           projectId: access.projectId,
@@ -220,8 +244,8 @@ export async function createCommentAction(
       db: tx,
       recipientIds: Array.from(stakeholderIds),
       actorId: user.id,
-      title: `New comment on ${targetLabel}`,
-      message: `${actorName} commented on ${targetLabel}.`,
+      title: `New comment on ${taskNameForPreview}`,
+      message: `${actorName} commented on "${taskNameForPreview}": ${commentPreview}`,
       type: NotificationType.COMMENT_ADDED,
       priority: NotificationPriority.LOW,
       projectId: access.projectId,

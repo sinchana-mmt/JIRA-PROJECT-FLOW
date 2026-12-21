@@ -26,7 +26,6 @@ import { isProjectOverdue } from "@/lib/project-progress";
 import {
   archiveProjectAction,
   changeProjectStatusAction,
-  updateProjectProgressAction,
 } from "@/app/actions/projects";
 import { UserAvatar } from "@/components/UserAvatar";
 
@@ -69,7 +68,6 @@ export function ProjectDirectoryClient({
     null
   );
   const [archiveError, setArchiveError] = useState<string | null>(null);
-  const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({});
   const [rowStatusFeedback, setRowStatusFeedback] = useState<string | null>(null);
   const [rowActionError, setRowActionError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -110,27 +108,6 @@ export function ProjectDirectoryClient({
         return;
       }
       setRowStatusFeedback("Project status saved.");
-      router.refresh();
-    });
-  };
-
-  const handleProgressSave = (project: ProjectSummary) => {
-    const raw = progressDrafts[project.id] ?? String(project.progress);
-    const val = Number(raw);
-    if (!Number.isFinite(val) || val < 0 || val > 100 || !Number.isInteger(val)) {
-      setRowActionError("Progress must be an integer from 0 to 100.");
-      setRowStatusFeedback(null);
-      return;
-    }
-    setRowActionError(null);
-    setRowStatusFeedback(null);
-    startTransition(async () => {
-      const res = await updateProjectProgressAction(project.id, val);
-      if (!res.success) {
-        setRowActionError(res.error ?? "Unable to update project progress.");
-        return;
-      }
-      setRowStatusFeedback(`Saved ${project.name} progress (${val}%).`);
       router.refresh();
     });
   };
@@ -291,7 +268,6 @@ export function ProjectDirectoryClient({
                     <th className="px-4 py-3.5">Team Members</th>
                     <th className="px-4 py-3.5">Start Date</th>
                     <th className="px-4 py-3.5">Deadline</th>
-                    <th className="px-4 py-3.5">Progress</th>
                     <th className="px-4 py-3.5">Status</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -302,12 +278,6 @@ export function ProjectDirectoryClient({
                     const overdue = isProjectOverdue(
                       project.deadline,
                       project.status
-                    );
-                    const draftValue =
-                      progressDrafts[project.id] ?? String(project.progress);
-                    const previewPct = Math.min(
-                      100,
-                      Math.max(0, Number(draftValue) || 0)
                     );
 
                     return (
@@ -372,40 +342,6 @@ export function ProjectDirectoryClient({
                         >
                           {formatDate(project.deadline)}
                           {overdue ? " (Overdue)" : ""}
-                        </td>
-
-                        <td className="min-w-[175px] px-4 py-3.5">
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              aria-label={`Progress percentage for ${project.name}`}
-                              value={draftValue}
-                              onChange={(e) =>
-                                setProgressDrafts((prev) => ({
-                                  ...prev,
-                                  [project.id]: e.target.value,
-                                }))
-                              }
-                              className="w-16 rounded-lg border border-border bg-white px-2 py-1 font-mono text-xs font-semibold text-foreground focus:border-accent focus:outline-none"
-                            />
-                            <span className="text-xs text-muted-foreground">%</span>
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => handleProgressSave(project)}
-                              className="rounded-lg border border-border bg-background px-2 py-1 text-[11px] font-semibold text-foreground hover:border-accent/60 hover:bg-secondary disabled:opacity-50"
-                            >
-                              Save
-                            </button>
-                          </div>
-                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                            <div
-                              className="h-full rounded-full bg-accent transition-all"
-                              style={{ width: `${previewPct}%` }}
-                            />
-                          </div>
                         </td>
 
                         <td className="px-4 py-3.5">
@@ -474,12 +410,6 @@ export function ProjectDirectoryClient({
             {projects.map((project, index) => {
               const serialNo = (currentPage - 1) * 10 + index + 1;
               const overdue = isProjectOverdue(project.deadline, project.status);
-              const draftValue =
-                progressDrafts[project.id] ?? String(project.progress);
-              const previewPct = Math.min(
-                100,
-                Math.max(0, Number(draftValue) || 0)
-              );
 
               return (
                 <div
@@ -540,41 +470,6 @@ export function ProjectDirectoryClient({
                       >
                         {formatDate(project.startDate)} → {formatDate(project.deadline)}
                       </span>
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-muted-foreground">Progress</span>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={draftValue}
-                            onChange={(e) =>
-                              setProgressDrafts((prev) => ({
-                                ...prev,
-                                [project.id]: e.target.value,
-                              }))
-                            }
-                            className="w-14 rounded-lg border border-border bg-white px-2 py-0.5 font-mono text-xs"
-                          />
-                          <span>%</span>
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleProgressSave(project)}
-                            className="rounded-lg border border-border bg-white px-2 py-0.5 text-[11px] font-semibold"
-                          >
-                            Save
-                          </button>
-                        </div>
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                        <div
-                          className="h-full rounded-full bg-accent"
-                          style={{ width: `${previewPct}%` }}
-                        />
-                      </div>
                     </div>
                   </div>
 

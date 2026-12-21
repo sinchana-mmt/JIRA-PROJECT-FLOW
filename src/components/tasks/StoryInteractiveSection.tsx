@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Role, TaskPriority, TaskStatus } from "@prisma/client";
@@ -56,6 +56,8 @@ interface StoryInteractiveSectionProps {
   subtasks: StorySubtaskItem[];
   canEditStory: boolean;
   overdue: boolean;
+  showProgress?: boolean;
+  cardFooter?: ReactNode;
 }
 
 function toDateInput(date: Date | null): string {
@@ -70,6 +72,8 @@ export function StoryMainAndProgressSection({
   subtasks,
   canEditStory,
   overdue,
+  showProgress = true,
+  cardFooter,
 }: StoryInteractiveSectionProps) {
   const router = useRouter();
   const baseTaskPath = role === "ADMIN" ? "/admin/tasks" : "/employee/tasks";
@@ -311,29 +315,40 @@ export function StoryMainAndProgressSection({
                 </select>
               </div>
 
-              <div>
-                <label
-                  htmlFor="story-edit-progress"
-                  className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                >
-                  Progress (%)
-                </label>
-                <input
-                  id="story-edit-progress"
-                  name="progress"
-                  type="number"
-                  min={0}
-                  max={100}
-                  readOnly={editSync}
-                  value={editSync ? calculatedSubtaskPct : editProgress}
-                  onChange={(e) =>
-                    setEditProgress(
-                      Math.max(0, Math.min(100, Number(e.target.value) || 0))
-                    )
-                  }
-                  className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-foreground focus:border-accent focus:outline-none disabled:bg-background"
-                />
-              </div>
+              {showProgress ? (
+                <div>
+                  <label
+                    htmlFor="story-edit-progress"
+                    className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  >
+                    Progress (%)
+                  </label>
+                  <input
+                    id="story-edit-progress"
+                    name="progress"
+                    type="number"
+                    min={0}
+                    max={100}
+                    readOnly={editSync}
+                    value={editSync ? calculatedSubtaskPct : editProgress}
+                    onChange={(e) =>
+                      setEditProgress(
+                        Math.max(0, Math.min(100, Number(e.target.value) || 0))
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-foreground focus:border-accent focus:outline-none disabled:bg-background"
+                  />
+                </div>
+              ) : (
+                <>
+                  <input type="hidden" name="progress" value={task.progress} />
+                  <input
+                    type="hidden"
+                    name="syncProgressWithSubtasks"
+                    value={task.syncProgressWithSubtasks ? "true" : "false"}
+                  />
+                </>
+              )}
 
               <div className="sm:col-span-2 lg:col-span-1">
                 <label
@@ -387,17 +402,19 @@ export function StoryMainAndProgressSection({
               </div>
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground/85">
-              <input
-                type="checkbox"
-                name="syncProgressWithSubtasks"
-                checked={editSync}
-                onChange={(e) => setEditSync(e.target.checked)}
-                className="h-4 w-4 rounded border-border text-accent focus:ring-ring"
-              />
-              Synchronize Story progress automatically with linked Subtasks (
-              {calculatedSubtaskPct}%)
-            </label>
+            {showProgress && (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground/85">
+                <input
+                  type="checkbox"
+                  name="syncProgressWithSubtasks"
+                  checked={editSync}
+                  onChange={(e) => setEditSync(e.target.checked)}
+                  className="h-4 w-4 rounded border-border text-accent focus:ring-ring"
+                />
+                Synchronize Story progress automatically with linked Subtasks (
+                {calculatedSubtaskPct}%)
+              </label>
+            )}
 
             {editState.error && (
               <p className="text-xs font-medium text-destructive">
@@ -440,7 +457,8 @@ export function StoryMainAndProgressSection({
         )}
 
         {/* Story Editable Progress Bar & Percentage */}
-        <div className="mt-5 rounded-xl border border-border bg-background/70 p-4">
+        {showProgress && (
+          <div className="mt-5 rounded-xl border border-border bg-background/70 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-bold uppercase tracking-wide text-foreground">
@@ -538,7 +556,8 @@ export function StoryMainAndProgressSection({
               {progressMsg}
             </p>
           )}
-        </div>
+          </div>
+        )}
 
         {task.reviewNote && (
           <div className="mt-5 rounded-xl border border-warning/45 bg-warning/15 p-4 text-xs text-foreground">
@@ -546,6 +565,8 @@ export function StoryMainAndProgressSection({
             <p className="mt-1 whitespace-pre-wrap">{task.reviewNote}</p>
           </div>
         )}
+
+        {cardFooter}
       </section>
 
       {/* Linked Subtasks Card */}
@@ -559,11 +580,13 @@ export function StoryMainAndProgressSection({
                   Linked Subtasks ({subtasksDone}/{subtasksTotal})
                 </h3>
               </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Calculated Subtask progress: {calculatedSubtaskPct}% completed
-                {!task.syncProgressWithSubtasks &&
-                  " (kept separate from manual Story progress)"}
-              </p>
+              {showProgress && (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Calculated Subtask progress: {calculatedSubtaskPct}% completed
+                  {!task.syncProgressWithSubtasks &&
+                    " (kept separate from manual Story progress)"}
+                </p>
+              )}
             </div>
 
             {canEditStory && (
@@ -578,7 +601,7 @@ export function StoryMainAndProgressSection({
             )}
           </div>
 
-          {subtasksTotal > 0 && (
+          {showProgress && subtasksTotal > 0 && (
             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-background">
               <div
                 className="h-full rounded-full bg-success transition-all"

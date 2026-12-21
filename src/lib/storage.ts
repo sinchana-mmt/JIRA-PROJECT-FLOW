@@ -160,3 +160,58 @@ export async function deletePrivateFile(storageKey: string): Promise<void> {
   const filePath = resolvePrivateStoragePath(storageKey);
   await fs.rm(/*turbopackIgnore: true*/ filePath, { force: true });
 }
+
+export const AVATAR_FILENAME_PATTERN = /^[a-f0-9-]{36}\.jpg$/i;
+
+function resolveAvatarBaseDir(): string {
+  const configured = resolveLocalBaseDir();
+  if (configured.ok) {
+    return configured.dir;
+  }
+  const fallback = path.resolve(
+    /*turbopackIgnore: true*/ process.cwd(),
+    "storage",
+    "uploads"
+  );
+  const publicDir = path.resolve(/*turbopackIgnore: true*/ process.cwd(), "public");
+  if (fallback === publicDir || fallback.startsWith(publicDir + path.sep)) {
+    throw new Error("Avatar storage path must remain outside public/.");
+  }
+  return fallback;
+}
+
+export function buildSafeAvatarFilename(): string {
+  return `${crypto.randomUUID()}.jpg`;
+}
+
+export function resolveAvatarFilePath(filename: string): string {
+  if (!AVATAR_FILENAME_PATTERN.test(filename)) {
+    throw new Error("Invalid avatar filename.");
+  }
+  const baseDir = resolveAvatarBaseDir();
+  const avatarsDir = path.resolve(/*turbopackIgnore: true*/ baseDir, "avatars");
+  const resolved = path.resolve(/*turbopackIgnore: true*/ avatarsDir, filename);
+  if (!resolved.startsWith(avatarsDir + path.sep)) {
+    throw new Error("Resolved avatar path escaped avatars directory.");
+  }
+  return resolved;
+}
+
+export async function saveAvatarFile(
+  filename: string,
+  buffer: Buffer
+): Promise<void> {
+  const filePath = resolveAvatarFilePath(filename);
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(/*turbopackIgnore: true*/ filePath, buffer, { flag: "wx" });
+}
+
+export async function readAvatarFile(filename: string): Promise<Buffer> {
+  const filePath = resolveAvatarFilePath(filename);
+  return fs.readFile(/*turbopackIgnore: true*/ filePath);
+}
+
+export async function deleteAvatarFile(filename: string): Promise<void> {
+  const filePath = resolveAvatarFilePath(filename);
+  await fs.rm(/*turbopackIgnore: true*/ filePath, { force: true });
+}

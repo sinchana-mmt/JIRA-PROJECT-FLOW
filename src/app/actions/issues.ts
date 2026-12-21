@@ -187,100 +187,109 @@ export async function createIssueAction(
     ? IssueStatus.ASSIGNED
     : IssueStatus.OPEN;
 
-  const created = await prisma.$transaction(async (tx) => {
-    const ticketKey = await generateNextTicketKey(tx);
+  let created: { id: string; ticketKey: string | null; title: string };
+  try {
+    created = await prisma.$transaction(async (tx) => {
+      const ticketKey = await generateNextTicketKey(tx);
 
-    const issue = await tx.issue.create({
-      data: {
-        ticketKey,
-        title: data.title,
-        description: data.description,
-        issueType: data.issueType,
-        priority: data.priority,
-        status: initialStatus,
-        notes: data.notes,
-        departmentId: targetDept.id,
-        projectId: verifiedProjectId,
-        taskId: verifiedTaskId,
-        reportedById: user.id,
-        assignedToId: verifiedAssignedToId,
-      },
-      select: { id: true, ticketKey: true, title: true },
-    });
-
-    await tx.issueHistory.create({
-      data: {
-        issueId: issue.id,
-        actorId: user.id,
-        field: "created",
-        action: assigneeLabel
-          ? `raised ticket ${ticketKey} routed to ${targetDept.name} and assigned to ${assigneeLabel}`
-          : `raised ticket ${ticketKey} routed to ${targetDept.name}`,
-        oldValue: null,
-        newValue: `${initialStatus} (${targetDept.name})`,
-      },
-    });
-
-    await tx.activity.create({
-      data: {
-        category: "Ticket created",
-        action: `raised ${ticketKey} ("${issue.title}") for ${targetDept.name}`,
-        actorId: user.id,
-        projectId: verifiedProjectId,
-        taskId: verifiedTaskId,
-      },
-    });
-
-    const notifPriority = toNotificationPriority(data.priority);
-    const [adminIds, deptMembers] = await Promise.all([
-      getActiveAdminIds(tx),
-      tx.user.findMany({
-        where: {
-          role: Role.EMPLOYEE,
-          isActive: true,
-          deletedAt: null,
+      const issue = await tx.issue.create({
+        data: {
+          ticketKey,
+          title: data.title,
+          description: data.description,
+          issueType: data.issueType,
+          priority: data.priority,
+          status: initialStatus,
+          notes: data.notes,
           departmentId: targetDept.id,
+          projectId: verifiedProjectId,
+          taskId: verifiedTaskId,
+          reportedById: user.id,
+          assignedToId: verifiedAssignedToId,
         },
-        select: { id: true },
-      }),
-    ]);
+        select: { id: true, ticketKey: true, title: true },
+      });
 
-    const deptRecipientIds = Array.from(
-      new Set([...adminIds, ...deptMembers.map((m) => m.id)])
-    ).filter((id) => id !== verifiedAssignedToId);
+      await tx.issueHistory.create({
+        data: {
+          issueId: issue.id,
+          actorId: user.id,
+          field: "created",
+          action: assigneeLabel
+            ? `raised ticket ${ticketKey} routed to ${targetDept.name} and assigned to ${assigneeLabel}`
+            : `raised ticket ${ticketKey} routed to ${targetDept.name}`,
+          oldValue: null,
+          newValue: `${initialStatus} (${targetDept.name})`,
+        },
+      });
 
-    await notifyUsers({
-      db: tx,
-      recipientIds: deptRecipientIds,
-      actorId: user.id,
-      title: `New ${data.priority === "CRITICAL" ? "CRITICAL " : ""}Ticket ${ticketKey} (${targetDept.name})`,
-      message: `${user.name ?? user.email} raised "${issue.title}" for ${targetDept.name}.`,
-      type: NotificationType.ISSUE_REPORTED,
-      priority: notifPriority,
-      projectId: verifiedProjectId,
-      taskId: verifiedTaskId,
-      issueId: issue.id,
-      dedupePrefix: `ticket-created:${issue.id}`,
-    });
+      await tx.activity.create({
+        data: {
+          category: "Ticket created",
+          action: `raised ${ticketKey} ("${issue.title}") for ${targetDept.name}`,
+          actorId: user.id,
+          projectId: verifiedProjectId,
+          taskId: verifiedTaskId,
+          issueId: issue.id,
+        },
+      });
 
-    if (verifiedAssignedToId) {
+      const notifPriority = toNotificationPriority(data.priority);
+      const [adminIds, deptMembers] = await Promise.all([
+        getActiveAdminIds(tx),
+        tx.user.findMany({
+          where: {
+            role: Role.EMPLOYEE,
+            isActive: true,
+            deletedAt: null,
+            departmentId: targetDept.id,
+          },
+          select: { id: true },
+        }),
+      ]);
+
+      const deptRecipientIds = Array.from(
+        new Set([...adminIds, ...deptMembers.map((m) => m.id)])
+      ).filter((id) => id !== verifiedAssignedToId);
+
       await notifyUsers({
         db: tx,
-        recipientIds: [verifiedAssignedToId],
+        recipientIds: deptRecipientIds,
         actorId: user.id,
-        title: `Ticket Assigned: ${ticketKey}`,
-        message: `${user.name ?? user.email} assigned you ticket "${issue.title}" (${targetDept.name}).`,
-        type: NotificationType.ISSUE_ASSIGNED,
+        title: `New ${data.priority === "CRITICAL" ? "CRITICAL " : ""}Ticket ${ticketKey} (${targetDept.name})`,
+        message: `${user.name ?? user.email} raised "${issue.title}" for ${targetDept.name}.`,
+        type: NotificationType.ISSUE_REPORTED,
         priority: notifPriority,
         projectId: verifiedProjectId,
         taskId: verifiedTaskId,
         issueId: issue.id,
-        dedupePrefix: `ticket-init-assign:${issue.id}`,
+        dedupePrefix: `ticket-created:${issue.id}`,
       });
-    }
 
-    return issue;
-  });
+      if (verifiedAssignedToId) {
+        await notifyUsers({
+          db: tx,
+          recipientIds: [verifiedAssignedToId],
+          actorId: user.id,
+          title: `Ticket Assigned: ${ticketKey}`,
+          message: `${user.name ?? user.email} assigned you ticket "${issue.title}" (${targetDept.name}).`,
+          type: NotificationType.ISSUE_ASSIGNED,
+          priority: notifPriority,
+          projectId: verifiedProjectId,
+          taskId: verifiedTaskId,
+          issueId: issue.id,
+          dedupePrefix: `ticket-init-assign:${issue.id}`,
+        });
+      }
+
+      return issue;
+    });
+  } catch (error) {
+    console.error("Create ticket error:", error);
+    return {
+      error: "Unable to submit ticket right now. Please try again.",
+    };
+  }
 
   revalidateIssuePaths(created.id);
   return {

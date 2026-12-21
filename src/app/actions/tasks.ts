@@ -1114,6 +1114,442 @@ export async function employeeUpdateTaskStatusAction(
 }
 
 /**
+ * Allows the assigned employee to cleanly update task progress, post a work update comment,
+ * and/or submit an IN_PROGRESS task for administrator review from Work Actions.
+ */
+export async function employeeSubmitWorkUpdateAction(input: {
+  taskId: string;
+  progress?: number;
+  comment?: string;
+  submitForReview?: boolean;
+}): Promise<{ success: boolean; error?: string; message?: string }> {
+  const user = await requireAuth();
+
+  if (user.role !== Role.EMPLOYEE) {
+    return { success: false, error: "Use admin task controls instead." };
+  }
+
+  const trimmedComment = (input.comment ?? "").trim();
+  if (trimmedComment.length > 0) {
+    const commentCheck = addTaskCommentSchema.safeParse({
+      taskId: input.taskId,
+      content: trimmedComment,
+    });
+    if (!commentCheck.success) {
+      return {
+        success: false,
+        error: commentCheck.error.issues[0]?.message ?? "Invalid work update comment.",
+      };
+    }
+  }
+
+  let requestedProgress: number | undefined;
+  if (typeof input.progress === "number") {
+    const progressCheck = updateStoryProgressSchema.safeParse({
+      taskId: input.taskId,
+      progress: input.progress,
+    });
+    if (!progressCheck.success) {
+      return {
+        success: false,
+        error: progressCheck.error.issues[0]?.message ?? "Progress must be between 0% and 100%.",
+      };
+    }
+    requestedProgress = progressCheck.data.progress;
+  }
+
+  const existing = await prisma.task.findUnique({
+    where: { id: input.taskId },
+    select: {
+      id: true,
+      issueKey: true,
+      title: true,
+      status: true,
+      progress: true,
+      syncProgressWithSubtasks: true,
+      assigneeId: true,
+      createdById: true,
+      projectId: true,
+    },
+  });
+
+  if (!existing || existing.assigneeId !== user.id) {
+    return { success: false, error: "You are not assigned to this task." };
+  }
+
+  const wantsReview = Boolean(input.submitForReview);
+  if (wantsReview && !canEmployeeTransitionStatus(existing.status, TaskStatus.IN_REVIEW)) {
+    return {
+      success: false,
+      error: "Only tasks currently In Progress can be submitted for review.",
+    };
+  }
+
+  const canChangeProgress =
+    existing.status === TaskStatus.IN_PROGRESS &&
+    !existing.syncProgressWithSubtasks &&
+    typeof requestedProgress === "number" &&
+    requestedProgress !== existing.progress;
+
+  const hasComment = trimmedComment.length > 0;
+
+  if (!wantsReview && !canChangeProgress && !hasComment) {
+    return {
+      success: false,
+      error: "Adjust progress or enter a work update comment before saving.",
+    };
+  }
+
+  if (existing.status === TaskStatus.TODO && !wantsReview && !hasComment) {
+    return {
+      success: false,
+      error: "Start work first before updating task progress.",
+    };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const updateData: {
+      progress?: number;
+      status?: TaskStatus;
+      submittedAt?: Date;
+    } = {};
+
+    if (canChangeProgress && typeof requestedProgress === "number") {
+      updateData.progress = requestedProgress;
+    }
+    if (wantsReview) {
+      updateData.status = TaskStatus.IN_REVIEW;
+      updateData.submittedAt = new Date();
+    }
+
+    if (Object.keys(updateData).length > 0) {
+      await tx.task.update({
+        where: { id: existing.id },
+        data: updateData,
+      });
+    }
+
+    if (canChangeProgress && typeof requestedProgress === "number") {
+      await tx.taskHistory.create({
+        data: {
+          taskId: existing.id,
+          actorId: user.id,
+          field: "progress",
+          action: "changed progress",
+          oldValue: `${existing.progress}%`,
+          newValue: `${requestedProgress}%`,
+        },
+      });
+
+      await tx.activity.create({
+        data: {
+          category: "Progress changed",
+          action: `updated progress on ${existing.issueKey}`,
+          oldValue: `${existing.progress}%`,
+          newValue: `${requestedProgress}%`,
+          description: `Task progress updated to ${requestedProgress}%.`,
+          actorId: user.id,
+          projectId: existing.projectId,
+          taskId: existing.id,
+        },
+      });
+    }
+
+    if (hasComment) {
+      await tx.taskComment.create({
+        data: {
+          taskId: existing.id,
+          authorId: user.id,
+          content: trimmedComment,
+        },
+      });
+
+      await tx.activity.create({
+        data: {
+          category: "Comment added",
+          action: `commented on ${existing.issueKey}`,
+          description:
+            trimmedComment.length > 180
+              ? `${trimmedComment.slice(0, 177)}...`
+              : trimmedComment,
+          actorId: user.id,
+          projectId: existing.projectId,
+          taskId: existing.id,
+        },
+      });
+    }
+
+    const adminIds = await getActiveAdminIds(tx);
+    const recipients = [...adminIds, existing.createdById];
+
+    if (wantsReview) {
+      await tx.taskHistory.create({
+        data: {
+          taskId: existing.id,
+          actorId: user.id,
+          field: "status",
+          action: "submitted task for review",
+          oldValue: existing.status,
+          newValue: TaskStatus.IN_REVIEW,
+        },
+      });
+
+      await tx.activity.create({
+        data: {
+          category: "Review submitted",
+          action: `submitted ${existing.issueKey} for review`,
+          oldValue: existing.status,
+          newValue: TaskStatus.IN_REVIEW,
+          description: hasComment
+            ? trimmedComment.length > 180
+              ? `${trimmedComment.slice(0, 177)}...`
+              : trimmedComment
+            : `Story "${existing.title}" submitted for review.`,
+          actorId: user.id,
+          projectId: existing.projectId,
+          taskId: existing.id,
+        },
+      });
+
+      await notifyUsers({
+        db: tx,
+        recipientIds: recipients,
+        actorId: user.id,
+        title: `Submitted for review: ${existing.issueKey}`,
+        message: hasComment
+          ? `${user.name ?? user.email} submitted "${existing.title}" for review: "${trimmedComment.slice(0, 120)}${trimmedComment.length > 120 ? "..." : ""}"`
+          : `${user.name ?? user.email} submitted "${existing.title}" for review.`,
+        type: NotificationType.TASK_SUBMITTED_FOR_REVIEW,
+        projectId: existing.projectId,
+        taskId: existing.id,
+      });
+    } else if (hasComment) {
+      await notifyUsers({
+        db: tx,
+        recipientIds: recipients,
+        actorId: user.id,
+        title: `Work update on ${existing.issueKey}`,
+        message: `${user.name ?? user.email} posted an update on "${existing.title}": "${trimmedComment.slice(0, 120)}${trimmedComment.length > 120 ? "..." : ""}"`,
+        type: NotificationType.COMMENT_ADDED,
+        priority: NotificationPriority.LOW,
+        projectId: existing.projectId,
+        taskId: existing.id,
+      });
+    }
+  });
+
+  revalidateTaskPaths(existing.id, existing.projectId);
+
+  return {
+    success: true,
+    message: wantsReview
+      ? "Task submitted for review."
+      : hasComment && canChangeProgress
+        ? "Progress and work update saved."
+        : hasComment
+          ? "Work update posted to comments."
+          : `Progress saved (${requestedProgress}%).`,
+  };
+}
+
+/**
+ * Permitted employee task editor for Employee My Tasks:
+ * Allows assigned employees to edit title, description, labels, and optionally log a work note,
+ * while preventing edits to project ownership, assignee, administrative priority, or deadlines.
+ */
+export async function employeeUpdateTaskDetailsAction(input: {
+  taskId: string;
+  title: string;
+  description: string;
+  labels?: string;
+  workNote?: string;
+}): Promise<{ success: boolean; error?: string; message?: string }> {
+  const user = await requireAuth();
+
+  if (user.role !== Role.EMPLOYEE) {
+    return { success: false, error: "Use admin task edit controls instead." };
+  }
+
+  const trimmedTitle = input.title.trim();
+  if (trimmedTitle.length < 2 || trimmedTitle.length > 160) {
+    return {
+      success: false,
+      error: "Task title must be between 2 and 160 characters.",
+    };
+  }
+
+  const trimmedDescription = input.description.trim();
+  if (trimmedDescription.length > 4000) {
+    return {
+      success: false,
+      error: "Description must be 4000 characters or fewer.",
+    };
+  }
+  const normalizedDescription =
+    trimmedDescription.length > 0 ? trimmedDescription : null;
+
+  const trimmedWorkNote = (input.workNote ?? "").trim();
+  if (trimmedWorkNote.length > 0) {
+    const noteCheck = addTaskCommentSchema.safeParse({
+      taskId: input.taskId,
+      content: trimmedWorkNote,
+    });
+    if (!noteCheck.success) {
+      return {
+        success: false,
+        error: noteCheck.error.issues[0]?.message ?? "Invalid work note.",
+      };
+    }
+  }
+
+  const existing = await prisma.task.findUnique({
+    where: { id: input.taskId },
+    select: {
+      id: true,
+      issueKey: true,
+      title: true,
+      description: true,
+      labels: true,
+      assigneeId: true,
+      createdById: true,
+      projectId: true,
+    },
+  });
+
+  if (!existing || existing.assigneeId !== user.id) {
+    return {
+      success: false,
+      error: "You can only edit tasks assigned to you.",
+    };
+  }
+
+  const parsedLabels =
+    input.labels !== undefined
+      ? Array.from(
+          new Set(
+            input.labels
+              .split(",")
+              .map((item) => item.trim())
+              .filter((item) => item.length > 0)
+              .map((item) => item.slice(0, 24))
+          )
+        ).slice(0, 10)
+      : existing.labels;
+
+  const titleChanged = existing.title !== trimmedTitle;
+  const descriptionChanged = existing.description !== normalizedDescription;
+  const labelsChanged =
+    JSON.stringify(existing.labels) !== JSON.stringify(parsedLabels);
+  const hasWorkNote = trimmedWorkNote.length > 0;
+
+  if (!titleChanged && !descriptionChanged && !labelsChanged && !hasWorkNote) {
+    return {
+      success: false,
+      error: "No changes to save.",
+    };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (titleChanged || descriptionChanged || labelsChanged) {
+      await tx.task.update({
+        where: { id: existing.id },
+        data: {
+          title: trimmedTitle,
+          description: normalizedDescription,
+          labels: parsedLabels,
+        },
+      });
+    }
+
+    if (titleChanged) {
+      await tx.taskHistory.create({
+        data: {
+          taskId: existing.id,
+          actorId: user.id,
+          field: "title",
+          action: "updated task title",
+          oldValue: existing.title,
+          newValue: trimmedTitle,
+        },
+      });
+    }
+
+    if (descriptionChanged) {
+      await tx.taskHistory.create({
+        data: {
+          taskId: existing.id,
+          actorId: user.id,
+          field: "description",
+          action: "updated task description",
+          oldValue: existing.description ? "(previous description)" : "None",
+          newValue: normalizedDescription ? "(updated description)" : "Cleared",
+        },
+      });
+    }
+
+    if (titleChanged || descriptionChanged || labelsChanged) {
+      await tx.activity.create({
+        data: {
+          category: "Task edited",
+          action: `updated task details on ${existing.issueKey}`,
+          oldValue: titleChanged ? existing.title : null,
+          newValue: titleChanged ? trimmedTitle : null,
+          description: descriptionChanged
+            ? "Updated task title, description, or tags."
+            : `Updated task "${trimmedTitle}".`,
+          actorId: user.id,
+          projectId: existing.projectId,
+          taskId: existing.id,
+        },
+      });
+    }
+
+    if (hasWorkNote) {
+      await tx.taskComment.create({
+        data: {
+          taskId: existing.id,
+          authorId: user.id,
+          content: trimmedWorkNote,
+        },
+      });
+
+      await tx.activity.create({
+        data: {
+          category: "Comment added",
+          action: `added a work note on ${existing.issueKey}`,
+          description:
+            trimmedWorkNote.length > 180
+              ? `${trimmedWorkNote.slice(0, 177)}...`
+              : trimmedWorkNote,
+          actorId: user.id,
+          projectId: existing.projectId,
+          taskId: existing.id,
+        },
+      });
+
+      const adminIds = await getActiveAdminIds(tx);
+      await notifyUsers({
+        db: tx,
+        recipientIds: [...adminIds, existing.createdById],
+        actorId: user.id,
+        title: `Work update on ${existing.issueKey}: ${trimmedTitle}`,
+        message: `${user.name ?? user.email} posted an update on "${trimmedTitle}": ${trimmedWorkNote.slice(0, 140)}${trimmedWorkNote.length > 140 ? "..." : ""}`,
+        type: NotificationType.COMMENT_ADDED,
+        priority: NotificationPriority.LOW,
+        projectId: existing.projectId,
+        taskId: existing.id,
+      });
+    }
+  });
+
+  revalidateTaskPaths(existing.id, existing.projectId);
+  return {
+    success: true,
+    message: "Task details saved.",
+  };
+}
+
+/**
  * Adds a comment to a task. Permitted for ADMIN or authorized project/task members.
  */
 export async function addTaskCommentAction(

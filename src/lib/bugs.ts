@@ -179,13 +179,21 @@ export interface BugFormProjectOption {
 export async function generateNextBugKey(
   tx: Prisma.TransactionClient
 ): Promise<string> {
-  const counter = await tx.taskCounter.upsert({
-    where: { id: "BUG" },
-    update: { lastNumber: { increment: 1 } },
-    create: { id: "BUG", lastNumber: 1 },
-    select: { lastNumber: true },
-  });
-  return `BUG-${String(counter.lastNumber).padStart(3, "0")}`;
+  const maxRows = await tx.$queryRaw<Array<{ maxNum: number | null }>>`
+    SELECT MAX(CAST(SUBSTRING("ticketKey" FROM 5) AS INTEGER)) AS "maxNum"
+    FROM "Issue"
+    WHERE "ticketKey" ~ '^BUG-[0-9]+$'
+  `;
+  const currentMax = Number(maxRows[0]?.maxNum ?? 0);
+  const rows = await tx.$queryRaw<Array<{ lastNumber: number }>>`
+    INSERT INTO "TaskCounter" ("id", "lastNumber")
+    VALUES ('BUG', ${currentMax + 1})
+    ON CONFLICT ("id")
+    DO UPDATE SET "lastNumber" = GREATEST("TaskCounter"."lastNumber", ${currentMax}) + 1
+    RETURNING "lastNumber"
+  `;
+  const nextSeq = rows[0]?.lastNumber ?? currentMax + 1;
+  return `BUG-${String(nextSeq).padStart(3, "0")}`;
 }
 
 function buildBugVisibilityWhere(viewer: BugViewer): Prisma.IssueWhereInput {

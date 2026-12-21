@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Role, TaskPriority, TaskStatus } from "@prisma/client";
 import { requireRole } from "@/lib/auth";
 import { listEmployeeAssignedTasks } from "@/lib/employee-portal";
+import { getStorageStatus } from "@/lib/storage";
 import type {
   TaskDueFilter,
   TaskPriorityFilter,
@@ -88,6 +89,9 @@ async function EmployeeTasksContent({
       <EmployeeTasksClient
         tasks={result.tasks}
         projects={result.projects}
+        currentUserId={employee.id}
+        currentUserRole={employee.role}
+        storageStatus={getStorageStatus()}
         initialQuery={q}
         initialProjectId={projectId}
         initialPriority={priority}

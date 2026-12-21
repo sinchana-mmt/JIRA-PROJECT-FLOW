@@ -25,7 +25,8 @@ export async function proxy(request: NextRequest) {
   const isAuthenticated = Boolean(token?.id);
   const isAdminRoute = pathname.startsWith("/admin");
   const isEmployeeRoute = pathname.startsWith("/employee");
-  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isAuthPage =
+    pathname === "/" || pathname === "/login" || pathname === "/register";
 
   if (isAdminRoute || isEmployeeRoute) {
     if (!isAuthenticated) {
@@ -67,5 +68,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/employee/:path*", "/login", "/register"],
+  matcher: ["/", "/admin/:path*", "/employee/:path*", "/login", "/register"],
 };

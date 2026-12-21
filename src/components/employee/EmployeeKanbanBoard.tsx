@@ -25,7 +25,7 @@ import {
   Lock,
   Loader2,
 } from "lucide-react";
-import type { EmployeeTaskItem } from "@/lib/employee-portal";
+import type { EmployeeKanbanTaskItem as EmployeeTaskItem } from "@/lib/employee-portal";
 import {
   canEmployeeTransitionStatus,
   isTaskOverdue,

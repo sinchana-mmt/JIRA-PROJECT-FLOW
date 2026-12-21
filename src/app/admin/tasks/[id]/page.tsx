@@ -15,10 +15,9 @@ import { getTaskById } from "@/lib/tasks";
 import { isTaskOverdue } from "@/lib/task-utils";
 import { UserAvatar } from "@/components/UserAvatar";
 import { TaskControlsPanel } from "@/components/admin/tasks/TaskControlsPanel";
+import { AdminStoryCollaborationIcons } from "@/components/admin/tasks/AdminStoryCollaborationIcons";
 import { StoryMainAndProgressSection } from "@/components/tasks/StoryInteractiveSection";
 import { ActivityHistoryDropdown } from "@/components/shared/ActivityHistoryDropdown";
-import { CommentsSection } from "@/components/collaboration/CommentsSection";
-import { AttachmentsSection } from "@/components/collaboration/AttachmentsSection";
 import { getAttachmentsForTarget, getThreadedComments } from "@/lib/collaboration";
 import { getStorageStatus } from "@/lib/storage";
 
@@ -53,11 +52,19 @@ function toDateInputValue(date: Date | null): string {
 
 async function TaskDetailContent({
   paramsPromise,
+  searchParamsPromise,
 }: {
   paramsPromise: Promise<{ id: string }>;
+  searchParamsPromise: Promise<{ open?: string }>;
 }) {
   const admin = await requireRole(Role.ADMIN);
-  const { id } = await paramsPromise;
+  const [{ id }, query] = await Promise.all([paramsPromise, searchParamsPromise]);
+  const initialPanel =
+    query.open === "comments"
+      ? "comments"
+      : query.open === "attachments"
+        ? "attachments"
+        : null;
 
   const [detail, threadedComments, attachments] = await Promise.all([
     getTaskById(id, { id: admin.id, role: admin.role }),
@@ -117,25 +124,18 @@ async function TaskDetailContent({
             subtasks={subtasks}
             canEditStory={permissions.canEditStory}
             overdue={overdue}
-          />
-
-          {/* Threaded Comments */}
-          <CommentsSection
-            targetType="task"
-            targetId={task.id}
-            currentUserId={admin.id}
-            currentUserRole={admin.role}
-            comments={threadedComments}
-          />
-
-          {/* Attachments */}
-          <AttachmentsSection
-            targetType="task"
-            targetId={task.id}
-            currentUserId={admin.id}
-            currentUserRole={admin.role}
-            attachments={attachments}
-            storageStatus={storageStatus}
+            showProgress={false}
+            cardFooter={
+              <AdminStoryCollaborationIcons
+                taskId={task.id}
+                currentUserId={admin.id}
+                currentUserRole={admin.role}
+                comments={threadedComments}
+                attachments={attachments}
+                storageStatus={storageStatus}
+                initialPanel={initialPanel}
+              />
+            }
           />
         </div>
 
@@ -247,8 +247,10 @@ async function TaskDetailContent({
 
 export default function TaskDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ open?: string }>;
 }) {
   return (
     <Suspense
@@ -259,7 +261,10 @@ export default function TaskDetailsPage({
         </div>
       }
     >
-      <TaskDetailContent paramsPromise={params} />
+      <TaskDetailContent
+        paramsPromise={params}
+        searchParamsPromise={searchParams}
+      />
     </Suspense>
   );
 }

@@ -23,7 +23,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Home
+            Back to Login
           </Link>
         </div>
       </header>

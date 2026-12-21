@@ -40,7 +40,7 @@ export function getNotificationHref(
   notification: Pick<
     SerializedNotification,
     "taskId" | "projectId" | "dailyFollowupId" | "issueId"
-  > & { issueTicketKey?: string | null },
+  > & { issueTicketKey?: string | null; type?: NotificationType },
   role: Role | "ADMIN" | "EMPLOYEE",
 ): string {
   const basePath = role === "ADMIN" ? "/admin" : "/employee";
@@ -54,7 +54,12 @@ export function getNotificationHref(
       : `/employee/daily-followup?entry=${notification.dailyFollowupId}`;
   }
   if (notification.taskId) {
-    return `${basePath}/tasks/${notification.taskId}`;
+    const isComment =
+      notification.type === "COMMENT_ADDED" ||
+      notification.type === "COMMENT_REPLY";
+    return isComment
+      ? `${basePath}/tasks/${notification.taskId}?open=comments`
+      : `${basePath}/tasks/${notification.taskId}`;
   }
   if (notification.projectId) {
     return `${basePath}/projects/${notification.projectId}`;

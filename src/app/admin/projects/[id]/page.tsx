@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   Clock3,
   AlertTriangle,
-  Activity,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { getAssignableEmployees, getProjectById } from "@/lib/projects";
@@ -20,7 +19,7 @@ import { isProjectOverdue } from "@/lib/project-progress";
 import { ProjectStatusBadge } from "@/components/admin/projects/ProjectStatusBadge";
 import { ProjectMembersPanel } from "@/components/admin/projects/ProjectMembersPanel";
 import { ProjectControlsPanel } from "@/components/admin/projects/ProjectControlsPanel";
-import { ProjectCommentsSection } from "@/components/collaboration/ProjectCommentsSection";
+import { AdminProjectCollaborationBar } from "@/components/admin/projects/AdminProjectCollaborationBar";
 import { getThreadedComments } from "@/lib/collaboration";
 
 export const metadata: Metadata = {
@@ -41,15 +40,6 @@ function formatDate(date: Date | null): string {
 function toDateInputValue(date: Date | null): string {
   if (!date) return "";
   return new Date(date).toISOString().slice(0, 10);
-}
-
-function formatDateTime(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(date));
 }
 
 async function ProjectDetailContent({
@@ -134,33 +124,6 @@ async function ProjectDetailContent({
               </span>
             </div>
           </div>
-
-          {/* Progress Indicator */}
-          <div className="w-full rounded-xl border border-border bg-secondary p-4 lg:w-72 shrink-0">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Completion Progress
-              </span>
-              <span className="font-mono text-lg font-extrabold text-foreground">
-                {taskSummary.completionPercentage}%
-              </span>
-            </div>
-            <div
-              className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-white"
-              role="progressbar"
-              aria-valuenow={taskSummary.completionPercentage}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="h-full rounded-full bg-accent transition-all"
-                style={{ width: `${taskSummary.completionPercentage}%` }}
-              />
-            </div>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {taskSummary.done} of {taskSummary.total} tasks completed
-            </p>
-          </div>
         </div>
       </section>
 
@@ -224,7 +187,6 @@ async function ProjectDetailContent({
         <ProjectControlsPanel
           projectId={project.id}
           currentStatus={project.status}
-          currentProgress={project.progress}
           currentDeadlineInput={toDateInputValue(project.deadline)}
         />
         <ProjectMembersPanel
@@ -312,47 +274,19 @@ async function ProjectDetailContent({
       </section>
 
       {/* Activity & Comments */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="rounded-2xl border border-border bg-white p-5 shadow-xs lg:col-span-5">
-          <div className="mb-4 flex items-center gap-2">
-            <Activity className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
-            <h3 className="text-base font-bold text-foreground">
-              Project Activity ({activities.length})
-            </h3>
-          </div>
-
-          {activities.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border bg-background p-6 text-center text-xs text-muted-foreground">
-              No activity recorded for this project yet.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {activities.map((item) => (
-                <li key={item.id} className="py-2.5 first:pt-0 last:pb-0 text-xs">
-                  <p className="text-foreground/85">
-                    <span className="font-semibold text-foreground">
-                      {item.actorName}
-                    </span>{" "}
-                    {item.action}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground/80">
-                    {formatDateTime(item.createdAt)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <div className="lg:col-span-7">
-          <ProjectCommentsSection
-            projectId={project.id}
-            currentUserRole={admin.role}
-            projectMembers={project.members}
-            comments={threadedComments}
-          />
-        </div>
-      </div>
+      <AdminProjectCollaborationBar
+        projectId={project.id}
+        currentUserRole={admin.role}
+        projectMembers={project.members}
+        comments={threadedComments}
+        activities={activities.map((item) => ({
+          id: item.id,
+          category: item.category,
+          action: item.action,
+          actorName: item.actorName,
+          createdAt: item.createdAt.toISOString(),
+        }))}
+      />
     </div>
   );
 }

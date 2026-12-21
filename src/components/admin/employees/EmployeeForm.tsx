@@ -10,7 +10,6 @@ import {
   Building2,
   Briefcase,
   Calendar,
-  Image as ImageIcon,
   Shield,
   Link2,
   KeyRound,
@@ -29,6 +28,7 @@ import {
   updateEmployeeAction,
   type EmployeeFormState,
 } from "@/app/actions/employees";
+import { ProfilePictureUpload } from "@/components/shared/ProfilePictureUpload";
 
 interface EmployeeFormProps {
   mode: "create" | "edit";
@@ -398,8 +398,8 @@ export function EmployeeForm({ mode, initialData }: EmployeeFormProps) {
           </div>
         </div>
 
-        {/* Row 4: Joining Date, Profile Image & Account Status */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+        {/* Row 4: Joining Date & Account Status */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <label
               htmlFor="employee-joining-date"
@@ -430,32 +430,6 @@ export function EmployeeForm({ mode, initialData }: EmployeeFormProps) {
 
           <div>
             <label
-              htmlFor="employee-image"
-              className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
-            >
-              Profile Image <span className="text-muted-foreground/80">(Optional)</span>
-            </label>
-            <div className="relative mt-1.5">
-              <ImageIcon
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground/80"
-                aria-hidden="true"
-              />
-              <input
-                id="employee-image"
-                name="image"
-                type="url"
-                defaultValue={initialData?.image ?? ""}
-                placeholder="https://example.com/avatar.jpg"
-                className="w-full rounded-xl border border-border bg-white py-2.5 pr-3 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
-              />
-            </div>
-            {state.fieldErrors?.image?.[0] && (
-              <p className="mt-1 text-xs text-destructive">{state.fieldErrors.image[0]}</p>
-            )}
-          </div>
-
-          <div>
-            <label
               htmlFor="employee-status"
               className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
             >
@@ -473,6 +447,21 @@ export function EmployeeForm({ mode, initialData }: EmployeeFormProps) {
               <option value="false">Inactive (Access suspended)</option>
             </select>
           </div>
+        </div>
+
+        {/* Profile Picture JPG Upload (< 10 MB) */}
+        <div>
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/85">
+            Profile Picture{" "}
+            <span className="text-muted-foreground/80">(Optional · JPG below 10 MB)</span>
+          </span>
+          <ProfilePictureUpload
+            name={initialData?.name ?? null}
+            email={initialData?.email ?? "employee@projectflow"}
+            initialImage={initialData?.image ?? ""}
+            inputName="image"
+            errorText={state.fieldErrors?.image?.[0]}
+          />
         </div>
 
         {/* Locked Role Notice */}
