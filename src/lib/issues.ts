@@ -12,6 +12,10 @@ import {
   getAttachmentsForTarget,
   type AttachmentItem,
 } from "@/lib/collaboration";
+import {
+  getCustomerSelectOptions,
+  type CustomerSelectOption,
+} from "@/lib/customers";
 
 export type IssueTypeFilter = "all" | IssueType;
 export type IssuePriorityFilter = "all" | IssuePriority;
@@ -34,6 +38,8 @@ export interface IssueSummaryItem {
   createdAt: Date;
   updatedAt: Date;
   department: { id: string; name: string } | null;
+  customer: { id: string; customerCode: string; name: string } | null;
+  branch: { id: string; branchCode: string; name: string; city: string | null } | null;
   project: { id: string; name: string } | null;
   task: { id: string; title: string } | null;
   reportedBy: {
@@ -69,6 +75,8 @@ export interface IssueDetailResult {
     createdAt: Date;
     updatedAt: Date;
     department: { id: string; name: string } | null;
+    customer: { id: string; customerCode: string; name: string } | null;
+    branch: { id: string; branchCode: string; name: string; city: string | null } | null;
     project: { id: string; name: string } | null;
     task: { id: string; title: string } | null;
     reportedBy: {
@@ -132,7 +140,13 @@ export interface IssueDetailResult {
 
 export interface IssueFormOptions {
   departments: Array<{ id: string; name: string }>;
-  projects: Array<{ id: string; name: string }>;
+  customers: CustomerSelectOption[];
+  projects: Array<{
+    id: string;
+    name: string;
+    customerId: string | null;
+    branchId: string | null;
+  }>;
   tasks: Array<{ id: string; title: string; projectId: string }>;
   employees: Array<{
     id: string;
@@ -292,6 +306,8 @@ export async function listIssues(query: {
   priority?: IssuePriorityFilter;
   status?: IssueStatusFilter;
   departmentId?: string;
+  customerId?: string;
+  branchId?: string;
   projectId?: string;
   assignedToId?: string;
   overdueOnly?: boolean;
@@ -346,6 +362,12 @@ export async function listIssues(query: {
       ...(query.departmentId && query.departmentId !== "all"
         ? [{ departmentId: query.departmentId }]
         : []),
+      ...(query.customerId && query.customerId !== "all"
+        ? [{ customerId: query.customerId }]
+        : []),
+      ...(query.branchId && query.branchId !== "all"
+        ? [{ branchId: query.branchId }]
+        : []),
       ...(query.projectId && query.projectId !== "all"
         ? [{ projectId: query.projectId }]
         : []),
@@ -373,6 +395,10 @@ export async function listIssues(query: {
                 { title: { contains: q, mode: "insensitive" as const } },
                 { description: { contains: q, mode: "insensitive" as const } },
                 { notes: { contains: q, mode: "insensitive" as const } },
+                { customer: { name: { contains: q, mode: "insensitive" as const } } },
+                { customer: { customerCode: { contains: q, mode: "insensitive" as const } } },
+                { branch: { name: { contains: q, mode: "insensitive" as const } } },
+                { branch: { branchCode: { contains: q, mode: "insensitive" as const } } },
               ],
             },
           ]
@@ -399,6 +425,8 @@ export async function listIssues(query: {
       createdAt: true,
       updatedAt: true,
       department: { select: { id: true, name: true } },
+      customer: { select: { id: true, customerCode: true, name: true } },
+      branch: { select: { id: true, branchCode: true, name: true, city: true } },
       project: { select: { id: true, name: true } },
       task: { select: { id: true, title: true } },
       reportedBy: {
@@ -424,6 +452,8 @@ export async function listIssues(query: {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       department: row.department,
+      customer: row.customer,
+      branch: row.branch,
       project: row.project,
       task: row.task,
       reportedBy: row.reportedBy,
@@ -504,6 +534,8 @@ export async function getIssueById(
       createdAt: true,
       updatedAt: true,
       department: { select: { id: true, name: true } },
+      customer: { select: { id: true, customerCode: true, name: true } },
+      branch: { select: { id: true, branchCode: true, name: true, city: true } },
       project: { select: { id: true, name: true } },
       task: { select: { id: true, title: true } },
       reportedBy: {
@@ -602,6 +634,8 @@ export async function getIssueById(
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       department: row.department,
+      customer: row.customer,
+      branch: row.branch,
       project: row.project,
       task: row.task,
       reportedBy: row.reportedBy,
@@ -624,19 +658,20 @@ export async function getIssueById(
 export async function getIssueFormOptions(
   viewer: IssueViewer
 ): Promise<IssueFormOptions> {
-  const [departments, projects, tasks, employees] = await Promise.all([
+  const [departments, customers, projects, tasks, employees] = await Promise.all([
     prisma.department.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    getCustomerSelectOptions(null, viewer),
     prisma.project.findMany({
       where:
         viewer.role === Role.EMPLOYEE
           ? { members: { some: { userId: viewer.id } } }
           : undefined,
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, customerId: true, branchId: true },
     }),
     prisma.task.findMany({
       where:
@@ -667,5 +702,5 @@ export async function getIssueFormOptions(
       : Promise.resolve([]),
   ]);
 
-  return { departments, projects, tasks, employees };
+  return { departments, customers, projects, tasks, employees };
 }

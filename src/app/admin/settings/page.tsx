@@ -15,11 +15,13 @@ import {
 import { requireRole } from "@/lib/auth";
 import { isGoogleOAuthConfigured } from "@/lib/env";
 import { getWorkspaceFollowUpSettings } from "@/lib/daily-followup";
+import { getIssueNotificationRules } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getStorageStatus } from "@/lib/storage";
 import { UserAvatar } from "@/components/UserAvatar";
 import { ProfilePictureUpload } from "@/components/shared/ProfilePictureUpload";
 import { FollowUpPolicyToggle } from "@/components/admin/FollowUpPolicyToggle";
+import { IssueNotificationRulesPanel } from "@/components/admin/IssueNotificationRulesPanel";
 
 export const metadata: Metadata = {
   title: "Settings — Admin | ProjectFlow",
@@ -43,12 +45,13 @@ async function checkDatabaseConnectivity(): Promise<boolean> {
 
 async function AdminSettingsContent() {
   const admin = await requireRole(Role.ADMIN);
-  const [dbHealthy, googleConfigured, storageStatus, followUpSettings] =
+  const [dbHealthy, googleConfigured, storageStatus, followUpSettings, issueRules] =
     await Promise.all([
       checkDatabaseConnectivity(),
       Promise.resolve(isGoogleOAuthConfigured()),
       Promise.resolve(getStorageStatus()),
       getWorkspaceFollowUpSettings(),
+      getIssueNotificationRules(),
     ]);
 
   const hasAuthSecret = Boolean(
@@ -179,6 +182,19 @@ async function AdminSettingsContent() {
         <FollowUpPolicyToggle
           initialAllowBackdated={followUpSettings.allowBackdatedFollowups}
         />
+      </section>
+
+      {/* Issue & Bug Notification Recipient Rules */}
+      <section className="rounded-2xl border border-border bg-white p-6 shadow-xs">
+        <div className="mb-4">
+          <h3 className="text-base font-bold text-foreground">
+            Issue &amp; Bug Notification Rules
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Configure which authorized roles and teams are notified when tickets or project bugs are raised.
+          </p>
+        </div>
+        <IssueNotificationRulesPanel initialRules={issueRules} />
       </section>
 
       {/* Environment & Integration Readiness */}

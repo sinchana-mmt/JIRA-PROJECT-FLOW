@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ProjectStatus } from "@prisma/client";
 import {
   FolderKanban,
+  GitBranch,
   Calendar,
   Users,
   Search,
@@ -14,19 +15,26 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import type { AssignableEmployeeOption } from "@/lib/projects";
+import type { CustomerSelectOption } from "@/lib/customers";
 import {
   createProjectAction,
   updateProjectAction,
   type ProjectFormState,
 } from "@/app/actions/projects";
 import { UserAvatar } from "@/components/UserAvatar";
+import { SearchableCustomerSelect } from "@/components/admin/projects/SearchableCustomerSelect";
 
 interface ProjectFormProps {
   mode: "create" | "edit";
   employees: AssignableEmployeeOption[];
+  customers: CustomerSelectOption[];
+  defaultCustomerId?: string;
+  defaultBranchId?: string;
   initialData?: {
     id: string;
     name: string;
+    customerId?: string;
+    branchId?: string;
     description: string;
     startDate: string;
     deadline: string;
@@ -53,16 +61,57 @@ const STATUS_OPTIONS: Array<{ value: ProjectStatus; label: string }> = [
 export function ProjectForm({
   mode,
   employees,
+  customers,
+  defaultCustomerId = "",
+  defaultBranchId = "",
   initialData,
 }: ProjectFormProps) {
   const isEdit = mode === "edit";
   const action = isEdit ? updateProjectAction : createProjectAction;
   const [state, formAction, isPending] = useActionState(action, INITIAL_STATE);
 
+  const [customerOptions, setCustomerOptions] =
+    useState<CustomerSelectOption[]>(customers);
+  const [customerId, setCustomerId] = useState<string>(
+    initialData?.customerId ?? defaultCustomerId
+  );
+  const [branchId, setBranchId] = useState<string>(
+    initialData?.branchId ?? defaultBranchId
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>(
     initialData?.memberIds ?? []
   );
   const [memberSearch, setMemberSearch] = useState("");
+
+  const selectedCustomer = useMemo(
+    () => customerOptions.find((c) => c.id === customerId) ?? null,
+    [customerOptions, customerId]
+  );
+
+  const branchOptions = useMemo(() => {
+    const raw = (selectedCustomer?.branches ?? []).filter(
+      (b) => b.status === "ACTIVE" || (isEdit && initialData?.branchId === b.id)
+    );
+    const byId = new Map((selectedCustomer?.branches ?? []).map((b) => [b.id, b]));
+    return raw.map((b) => {
+      const parent = b.parentBranchId ? byId.get(b.parentBranchId) : null;
+      const loc = [b.city, b.state].filter(Boolean).join(", ");
+      const baseName = parent ? `${parent.name} → ${b.name}` : b.name;
+      return {
+        id: b.id,
+        label: `${b.branchCode} · ${baseName}${loc ? ` (${loc})` : ""}`,
+      };
+    });
+  }, [selectedCustomer, isEdit, initialData?.branchId]);
+
+  const handleCustomerChange = (nextCustomerId: string) => {
+    setCustomerId(nextCustomerId);
+    const nextCust = customerOptions.find((c) => c.id === nextCustomerId);
+    const stillValid = nextCust?.branches.some((b) => b.id === branchId);
+    if (!stillValid) {
+      setBranchId("");
+    }
+  };
 
   const filteredEmployees = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
@@ -166,6 +215,90 @@ export function ProjectForm({
           {state.fieldErrors?.name?.[0] && (
             <p className="mt-1 text-xs text-destructive">{state.fieldErrors.name[0]}</p>
           )}
+        </div>
+
+        {/* Customer (Required) + Optional Branch / Sub-Branch */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="project-customer"
+              className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
+            >
+              Customer <span className="text-destructive">*</span>
+            </label>
+            <div className="mt-1.5">
+              <SearchableCustomerSelect
+                id="project-customer"
+                name="customerId"
+                initialOptions={customerOptions}
+                value={customerId}
+                onChange={handleCustomerChange}
+                onCustomerCreated={(created) => {
+                  setCustomerOptions((prev) =>
+                    prev.some((c) => c.id === created.id)
+                      ? prev
+                      : [...prev, created]
+                  );
+                }}
+                placeholder="Select Customer..."
+              />
+            </div>
+            {isEdit && !initialData?.customerId && !customerId && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                This legacy project has no customer assigned yet. Select an
+                existing customer or create one.
+              </p>
+            )}
+            {state.fieldErrors?.customerId?.[0] && (
+              <p className="mt-1 text-xs text-destructive">
+                {state.fieldErrors.customerId[0]}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="project-branch"
+              className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
+            >
+              Branch / Sub-Branch{" "}
+              <span className="font-normal text-muted-foreground/80">
+                (Optional)
+              </span>
+            </label>
+            <div className="relative mt-1.5">
+              <GitBranch
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground/80"
+                aria-hidden="true"
+              />
+              <select
+                id="project-branch"
+                name="branchId"
+                value={branchId}
+                disabled={!selectedCustomer || branchOptions.length === 0}
+                onChange={(e) => setBranchId(e.target.value)}
+                className="w-full rounded-xl border border-border bg-white py-2.5 pr-3.5 pl-10 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:bg-background/60 disabled:text-muted-foreground"
+              >
+                <option value="">
+                  {!selectedCustomer
+                    ? "Select a customer first"
+                    : branchOptions.length === 0
+                      ? "No branches configured for this customer"
+                      : "All / Entire Customer"}
+                </option>
+                {branchOptions.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {state.fieldErrors?.branchId?.[0] && (
+              <p className="mt-1 text-xs text-destructive">
+                {state.fieldErrors.branchId[0]}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Description */}

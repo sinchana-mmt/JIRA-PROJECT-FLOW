@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import { Role } from "@prisma/client";
 import {
   ArrowLeft,
+  Building2,
   Pencil,
   FolderKanban,
+  GitBranch,
   User,
   Calendar,
 } from "lucide-react";
@@ -145,6 +147,24 @@ async function TaskDetailContent({
           <section className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-3.5 text-xs">
             <h3 className="text-base font-bold text-foreground">Details</h3>
 
+            {task.project.customerId && task.project.customerName && (
+              <div className="flex items-center justify-between border-b border-border pb-2.5">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Customer
+                </span>
+                <Link
+                  href={`/admin/customers/${task.project.customerId}`}
+                  className="font-semibold text-foreground hover:text-accent"
+                >
+                  {task.project.customerCode
+                    ? `${task.project.customerCode} · `
+                    : ""}
+                  {task.project.customerName}
+                </Link>
+              </div>
+            )}
+
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <span className="flex items-center gap-1.5 text-muted-foreground">
                 <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
@@ -157,6 +177,30 @@ async function TaskDetailContent({
                 {task.project.name}
               </Link>
             </div>
+
+            {task.branch && (
+              <div className="flex items-center justify-between border-b border-border pb-2.5">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                  Customer Branch
+                </span>
+                {task.project.customerId ? (
+                  <Link
+                    href={`/admin/customers/${task.project.customerId}/branches/${task.branch.id}`}
+                    className="font-semibold text-foreground hover:text-accent"
+                  >
+                    {task.branch.branchCode} ·{" "}
+                    {task.branch.parentBranch
+                      ? `${task.branch.parentBranch.name} → ${task.branch.name}`
+                      : task.branch.name}
+                  </Link>
+                ) : (
+                  <span className="font-semibold text-foreground">
+                    {task.branch.branchCode} · {task.branch.name}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <span className="flex items-center gap-1.5 text-muted-foreground">

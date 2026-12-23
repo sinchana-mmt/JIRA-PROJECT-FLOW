@@ -23,6 +23,7 @@ import type {
   IssueSummaryItem,
   IssueTypeFilter,
 } from "@/lib/issues";
+import type { CustomerSelectOption } from "@/lib/customers";
 import {
   ISSUE_PRIORITY_OPTIONS,
   ISSUE_STATUS_OPTIONS,
@@ -42,7 +43,13 @@ interface IssueDirectoryClientProps {
   totalPages: number;
   currentPage: number;
   departments: Array<{ id: string; name: string }>;
-  projects: Array<{ id: string; name: string }>;
+  customers: CustomerSelectOption[];
+  projects: Array<{
+    id: string;
+    name: string;
+    customerId: string | null;
+    branchId: string | null;
+  }>;
   employees: Array<{
     id: string;
     name: string | null;
@@ -57,6 +64,8 @@ interface IssueDirectoryClientProps {
   initialPriority: IssuePriorityFilter;
   initialStatus: IssueStatusFilter;
   initialDepartmentId: string;
+  initialCustomerId: string;
+  initialBranchId: string;
   initialProjectId: string;
   initialAssignedToId: string;
   initialOverdueOnly?: boolean;
@@ -77,6 +86,7 @@ export function IssueDirectoryClient({
   totalPages,
   currentPage,
   departments,
+  customers,
   projects,
   employees,
   hasEmployeeDepartment = false,
@@ -86,6 +96,8 @@ export function IssueDirectoryClient({
   initialPriority,
   initialStatus,
   initialDepartmentId,
+  initialCustomerId,
+  initialBranchId,
   initialProjectId,
   initialAssignedToId,
   initialOverdueOnly = false,
@@ -94,6 +106,27 @@ export function IssueDirectoryClient({
   const pathname = usePathname();
   const [searchInput, setSearchInput] = useState(initialQuery);
   const basePath = role === "ADMIN" ? "/admin/issues" : "/employee/issues";
+  const portalBase = role === "ADMIN" ? "/admin" : "/employee";
+
+  const selectedCustomerObj = customers.find((c) => c.id === initialCustomerId);
+  const availableBranches = selectedCustomerObj
+    ? selectedCustomerObj.branches
+    : customers.flatMap((c) =>
+        c.branches.map((b) => ({
+          ...b,
+          name: `${c.name} → ${b.name}`,
+        }))
+      );
+
+  const availableProjects = projects.filter((p) => {
+    if (initialCustomerId !== "all" && p.customerId !== initialCustomerId) {
+      return false;
+    }
+    if (initialBranchId !== "all" && p.branchId !== initialBranchId) {
+      return false;
+    }
+    return true;
+  });
 
   const updateUrl = (overrides: {
     scope?: IssueScope;
@@ -102,6 +135,8 @@ export function IssueDirectoryClient({
     priority?: IssuePriorityFilter;
     status?: IssueStatusFilter;
     departmentId?: string;
+    customerId?: string;
+    branchId?: string;
     projectId?: string;
     assignedToId?: string;
     overdueOnly?: boolean;
@@ -114,6 +149,10 @@ export function IssueDirectoryClient({
     const priority = overrides.priority ?? initialPriority;
     const status = overrides.status ?? initialStatus;
     const departmentId = overrides.departmentId ?? initialDepartmentId;
+    const customerId =
+      overrides.customerId !== undefined ? overrides.customerId : initialCustomerId;
+    const branchId =
+      overrides.branchId !== undefined ? overrides.branchId : initialBranchId;
     const projectId = overrides.projectId ?? initialProjectId;
     const assignedToId = overrides.assignedToId ?? initialAssignedToId;
     const overdueOnly = overrides.overdueOnly ?? initialOverdueOnly;
@@ -127,6 +166,8 @@ export function IssueDirectoryClient({
     if (departmentId && departmentId !== "all") {
       next.set("departmentId", departmentId);
     }
+    if (customerId && customerId !== "all") next.set("customerId", customerId);
+    if (branchId && branchId !== "all") next.set("branchId", branchId);
     if (projectId && projectId !== "all") next.set("projectId", projectId);
     if (assignedToId && assignedToId !== "all") {
       next.set("assignedToId", assignedToId);
@@ -144,6 +185,8 @@ export function IssueDirectoryClient({
     initialPriority !== "all" ||
     initialStatus !== "all" ||
     initialDepartmentId !== "all" ||
+    initialCustomerId !== "all" ||
+    initialBranchId !== "all" ||
     initialProjectId !== "all" ||
     initialAssignedToId !== "all" ||
     initialOverdueOnly;
@@ -254,9 +297,51 @@ export function IssueDirectoryClient({
 
         <div
           className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
-            role === "ADMIN" ? "lg:grid-cols-6" : "lg:grid-cols-4"
+            role === "ADMIN" ? "lg:grid-cols-4 xl:grid-cols-8" : "lg:grid-cols-3 xl:grid-cols-6"
           }`}
         >
+          <select
+            aria-label="Filter by customer"
+            value={initialCustomerId}
+            onChange={(e) =>
+              updateUrl({
+                customerId: e.target.value,
+                branchId: "all",
+                projectId: "all",
+                page: 1,
+              })
+            }
+            className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:outline-none"
+          >
+            <option value="all">All Customers</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.customerCode} · {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by branch"
+            value={initialBranchId}
+            disabled={availableBranches.length === 0}
+            onChange={(e) =>
+              updateUrl({
+                branchId: e.target.value,
+                projectId: "all",
+                page: 1,
+              })
+            }
+            className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:outline-none disabled:opacity-55"
+          >
+            <option value="all">All Branches</option>
+            {availableBranches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.branchCode} · {b.name}
+              </option>
+            ))}
+          </select>
+
           {role === "ADMIN" && (
             <select
               aria-label="Filter by department"
@@ -335,7 +420,7 @@ export function IssueDirectoryClient({
             className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:outline-none"
           >
             <option value="all">All Projects</option>
-            {projects.map((p) => (
+            {availableProjects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
@@ -434,8 +519,24 @@ export function IssueDirectoryClient({
                         >
                           {issue.title}
                         </Link>
-                        <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
                           <span>{formatDate(issue.createdAt)}</span>
+                          {issue.customer && (
+                            <Link
+                              href={`${portalBase}/customers/${issue.customer.id}`}
+                              className="font-medium text-foreground/80 hover:text-accent"
+                            >
+                              {issue.customer.name}
+                            </Link>
+                          )}
+                          {issue.customer && issue.branch && (
+                            <Link
+                              href={`${portalBase}/customers/${issue.customer.id}/branches/${issue.branch.id}`}
+                              className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:text-accent"
+                            >
+                              {issue.branch.name}
+                            </Link>
+                          )}
                           {issue.project && (
                             <span className="truncate">{issue.project.name}</span>
                           )}

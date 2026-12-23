@@ -24,6 +24,7 @@ import type {
   TaskStatusFilter,
   TaskSummaryItem,
 } from "@/lib/tasks";
+import type { CustomerSelectOption } from "@/lib/customers";
 import { isTaskOverdue } from "@/lib/task-utils";
 import {
   changeTaskPriorityAction,
@@ -42,9 +43,17 @@ interface TaskDirectoryClientProps {
   totalCount: number;
   totalPages: number;
   currentPage: number;
-  projects: Array<{ id: string; name: string }>;
+  customers: CustomerSelectOption[];
+  projects: Array<{
+    id: string;
+    name: string;
+    customerId: string | null;
+    branchId: string | null;
+  }>;
   employees: Array<{ id: string; name: string | null; email: string }>;
   initialQuery: string;
+  initialCustomerId: string;
+  initialBranchId: string;
   initialProjectId: string;
   initialAssigneeId: string;
   initialPriority: TaskPriorityFilter;
@@ -71,9 +80,12 @@ export function TaskDirectoryClient({
   totalCount,
   totalPages,
   currentPage,
+  customers,
   projects,
   employees,
   initialQuery,
+  initialCustomerId,
+  initialBranchId,
   initialProjectId,
   initialAssigneeId,
   initialPriority,
@@ -89,8 +101,30 @@ export function TaskDirectoryClient({
   const [rowError, setRowError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const selectedCustomerObj = customers.find((c) => c.id === initialCustomerId);
+  const availableBranches = selectedCustomerObj
+    ? selectedCustomerObj.branches
+    : customers.flatMap((c) =>
+        c.branches.map((b) => ({
+          ...b,
+          name: `${c.name} → ${b.name}`,
+        }))
+      );
+
+  const availableProjects = projects.filter((p) => {
+    if (initialCustomerId !== "all" && p.customerId !== initialCustomerId) {
+      return false;
+    }
+    if (initialBranchId !== "all" && p.branchId !== initialBranchId) {
+      return false;
+    }
+    return true;
+  });
+
   const updateUrl = (overrides: {
     q?: string;
+    customerId?: string;
+    branchId?: string;
     projectId?: string;
     assigneeId?: string;
     priority?: TaskPriorityFilter;
@@ -101,6 +135,10 @@ export function TaskDirectoryClient({
   }) => {
     const next = new URLSearchParams();
     const q = overrides.q !== undefined ? overrides.q.trim() : initialQuery;
+    const customerId =
+      overrides.customerId !== undefined ? overrides.customerId : initialCustomerId;
+    const branchId =
+      overrides.branchId !== undefined ? overrides.branchId : initialBranchId;
     const projectId = overrides.projectId ?? initialProjectId;
     const assigneeId = overrides.assigneeId ?? initialAssigneeId;
     const priority = overrides.priority ?? initialPriority;
@@ -110,6 +148,8 @@ export function TaskDirectoryClient({
     const page = overrides.page ?? 1;
 
     if (q) next.set("q", q);
+    if (customerId && customerId !== "all") next.set("customerId", customerId);
+    if (branchId && branchId !== "all") next.set("branchId", branchId);
     if (projectId && projectId !== "all") next.set("projectId", projectId);
     if (assigneeId && assigneeId !== "all") next.set("assigneeId", assigneeId);
     if (priority !== "all") next.set("priority", priority);
@@ -124,6 +164,8 @@ export function TaskDirectoryClient({
 
   const hasActiveFilters =
     Boolean(initialQuery) ||
+    initialCustomerId !== "all" ||
+    initialBranchId !== "all" ||
     initialProjectId !== "all" ||
     initialAssigneeId !== "all" ||
     initialPriority !== "all" ||
@@ -218,8 +260,50 @@ export function TaskDirectoryClient({
           </select>
         </div>
 
-        {/* 5 Filter Dropdowns */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        {/* Customer, Branch, Project & Task Filter Dropdowns */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          <select
+            aria-label="Filter by customer"
+            value={initialCustomerId}
+            onChange={(e) =>
+              updateUrl({
+                customerId: e.target.value,
+                branchId: "all",
+                projectId: "all",
+                page: 1,
+              })
+            }
+            className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:bg-white focus:outline-none"
+          >
+            <option value="all">All Customers</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.customerCode} · {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by branch"
+            value={initialBranchId}
+            disabled={availableBranches.length === 0}
+            onChange={(e) =>
+              updateUrl({
+                branchId: e.target.value,
+                projectId: "all",
+                page: 1,
+              })
+            }
+            className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:bg-white focus:outline-none disabled:opacity-55"
+          >
+            <option value="all">All Branches</option>
+            {availableBranches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.branchCode} · {b.name}
+              </option>
+            ))}
+          </select>
+
           <select
             aria-label="Filter by project"
             value={initialProjectId}
@@ -229,7 +313,7 @@ export function TaskDirectoryClient({
             className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:bg-white focus:outline-none"
           >
             <option value="all">All Projects</option>
-            {projects.map((p) => (
+            {availableProjects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
@@ -398,10 +482,31 @@ export function TaskDirectoryClient({
                         <td className="px-4 py-3.5 text-xs">
                           <Link
                             href={`/admin/projects/${task.project.id}`}
-                            className="font-medium text-foreground/85 hover:text-accent"
+                            className="block font-medium text-foreground/85 hover:text-accent"
                           >
                             {task.project.name}
                           </Link>
+                          {task.project.customer && (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                              <Link
+                                href={`/admin/customers/${task.project.customer.id}`}
+                                className="hover:text-accent"
+                              >
+                                {task.project.customer.name}
+                              </Link>
+                              {task.branch && (
+                                <>
+                                  <span>·</span>
+                                  <Link
+                                    href={`/admin/customers/${task.project.customer.id}/branches/${task.branch.id}`}
+                                    className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:text-accent"
+                                  >
+                                    {task.branch.name}
+                                  </Link>
+                                </>
+                              )}
+                            </div>
+                          )}
                         </td>
 
                         <td className="px-4 py-3.5">

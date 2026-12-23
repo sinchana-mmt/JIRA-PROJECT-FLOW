@@ -20,6 +20,8 @@ import {
   ISSUE_PRIORITY_OPTIONS,
   ISSUE_TYPE_OPTIONS,
 } from "@/lib/validations/issue";
+import { SearchableCustomerSelect } from "@/components/admin/projects/SearchableCustomerSelect";
+import { SearchableBranchSelect } from "@/components/shared/SearchableBranchSelect";
 import { SearchableEmployeeSelect } from "@/components/shared/SearchableEmployeeSelect";
 
 interface IssueSubmissionFormProps {
@@ -27,6 +29,9 @@ interface IssueSubmissionFormProps {
   reporterLabel: string;
   options: IssueFormOptions;
   storageStatus: StorageStatus;
+  defaultCustomerId?: string;
+  defaultBranchId?: string;
+  defaultProjectId?: string;
 }
 
 export function IssueSubmissionForm({
@@ -34,26 +39,73 @@ export function IssueSubmissionForm({
   reporterLabel,
   options,
   storageStatus,
+  defaultCustomerId = "",
+  defaultBranchId = "",
+  defaultProjectId = "",
 }: IssueSubmissionFormProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const backHref = role === "ADMIN" ? "/admin/issues" : "/employee/issues";
 
+  const initialProj = defaultProjectId
+    ? options.projects.find((p) => p.id === defaultProjectId) ?? null
+    : null;
+  const initialCustomerId =
+    defaultCustomerId && options.customers.some((c) => c.id === defaultCustomerId)
+      ? defaultCustomerId
+      : initialProj?.customerId ?? options.customers[0]?.id ?? "";
+
   const [state, setState] = useState<IssueActionState>({});
   const [isPending, setIsPending] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] =
+    useState(initialCustomerId);
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    defaultBranchId || initialProj?.branchId || ""
+  );
   const [selectedDepartmentId, setSelectedDepartmentId] = useState(
     options.departments[0]?.id ?? ""
   );
-  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    initialProj?.id ?? ""
+  );
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [assignedToId, setAssignedToId] = useState("");
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
+  const selectedCustomer = useMemo(
+    () => options.customers.find((c) => c.id === selectedCustomerId) ?? null,
+    [options.customers, selectedCustomerId]
+  );
+
+  const customerBranches = useMemo(
+    () =>
+      (selectedCustomer?.branches ?? []).filter((b) => b.status === "ACTIVE"),
+    [selectedCustomer]
+  );
+
+  const filteredProjects = useMemo(() => {
+    return options.projects.filter((p) => {
+      if (selectedCustomerId && p.customerId !== selectedCustomerId) {
+        return false;
+      }
+      if (selectedBranchId && p.branchId && p.branchId !== selectedBranchId) {
+        return false;
+      }
+      if (selectedBranchId && !p.branchId) {
+        return false;
+      }
+      return true;
+    });
+  }, [options.projects, selectedCustomerId, selectedBranchId]);
+
   const filteredTasks = useMemo(() => {
-    if (!selectedProjectId) return options.tasks;
+    if (!selectedProjectId) {
+      const allowedProjIds = new Set(filteredProjects.map((p) => p.id));
+      return options.tasks.filter((t) => allowedProjIds.has(t.projectId));
+    }
     return options.tasks.filter((t) => t.projectId === selectedProjectId);
-  }, [options.tasks, selectedProjectId]);
+  }, [options.tasks, filteredProjects, selectedProjectId]);
 
   const departmentFilteredEmployees = useMemo(() => {
     if (!selectedDepartmentId) return options.employees;
@@ -252,6 +304,77 @@ export function IssueSubmissionForm({
           </div>
         </div>
 
+        {/* Customer & Branch Cascading Selection */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="issue-customer"
+              className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
+            >
+              Customer <span className="text-destructive">*</span>
+            </label>
+            <div className="mt-1.5">
+              <SearchableCustomerSelect
+                id="issue-customer"
+                name="customerId"
+                initialOptions={options.customers}
+                value={selectedCustomerId}
+                allowCreate={false}
+                placeholder="Select Customer..."
+                onChange={(nextCustId) => {
+                  setSelectedCustomerId(nextCustId);
+                  setSelectedBranchId("");
+                  setSelectedProjectId("");
+                  setSelectedTaskId("");
+                }}
+              />
+            </div>
+            {state.fieldErrors?.customerId?.[0] && (
+              <p className="mt-1 text-xs text-destructive">
+                {state.fieldErrors.customerId[0]}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="issue-branch"
+              className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
+            >
+              Branch{" "}
+              <span className="font-normal text-muted-foreground/80">
+                (Optional)
+              </span>
+            </label>
+            <div className="mt-1.5">
+              <SearchableBranchSelect
+                id="issue-branch"
+                name="branchId"
+                branches={customerBranches}
+                value={selectedBranchId}
+                disabled={!selectedCustomer || customerBranches.length === 0}
+                placeholder={
+                  !selectedCustomer
+                    ? "Select a customer first"
+                    : customerBranches.length === 0
+                      ? "No active branches for this customer"
+                      : "Company-wide / Select Branch..."
+                }
+                onChange={(nextBranchId) => {
+                  setSelectedBranchId(nextBranchId);
+                  setSelectedProjectId("");
+                  setSelectedTaskId("");
+                }}
+              />
+            </div>
+            {state.fieldErrors?.branchId?.[0] && (
+              <p className="mt-1 text-xs text-destructive">
+                {state.fieldErrors.branchId[0]}
+              </p>
+            )}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
@@ -271,7 +394,7 @@ export function IssueSubmissionForm({
               className="mt-1.5 w-full rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm text-foreground focus:border-accent focus:outline-none"
             >
               <option value="">None / General</option>
-              {options.projects.map((p) => (
+              {filteredProjects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>

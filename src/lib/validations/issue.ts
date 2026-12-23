@@ -68,6 +68,15 @@ export const createIssueSchema = z.object({
     .trim()
     .min(5, "Please describe the ticket or issue (at least 5 characters).")
     .max(4000, "Description must be 4000 characters or fewer."),
+  customerId: z
+    .string()
+    .trim()
+    .min(1, "Please select the customer associated with this ticket."),
+  branchId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null)),
   departmentId: z
     .string()
     .trim()
@@ -95,6 +104,15 @@ export const createIssueSchema = z.object({
     .max(2000, "Notes must be 2000 characters or fewer.")
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null)),
+});
+
+export const updateIssueNotificationRulesSchema = z.object({
+  ticketNotifyAdmins: z.boolean(),
+  ticketNotifyDepartment: z.boolean(),
+  ticketNotifyProjectMembers: z.boolean(),
+  bugNotifyAdmins: z.boolean(),
+  bugNotifyProjectMembers: z.boolean(),
+  bugNotifyDepartment: z.boolean(),
 });
 
 export const updateEmployeeIssueSchema = z.object({

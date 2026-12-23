@@ -15,24 +15,33 @@ import {
 } from "lucide-react";
 import { createBugAction, type BugActionState } from "@/app/actions/bugs";
 import type { BugFormProjectOption } from "@/lib/bugs";
+import type { CustomerSelectOption } from "@/lib/customers";
 import type { StorageStatus } from "@/lib/storage";
 import { BUG_PRIORITY_OPTIONS } from "@/lib/validations/bug";
+import { SearchableCustomerSelect } from "@/components/admin/projects/SearchableCustomerSelect";
+import { SearchableBranchSelect } from "@/components/shared/SearchableBranchSelect";
 import { SearchableEmployeeSelect } from "@/components/shared/SearchableEmployeeSelect";
 import { SearchableProjectSelect } from "@/components/shared/SearchableProjectSelect";
 
 interface BugSubmissionFormProps {
   role: Role;
   reporterLabel: string;
+  customers: CustomerSelectOption[];
   projects: BugFormProjectOption[];
   storageStatus: StorageStatus;
+  defaultCustomerId?: string;
+  defaultBranchId?: string;
   defaultProjectId?: string;
 }
 
 export function BugSubmissionForm({
   role,
   reporterLabel,
+  customers,
   projects,
   storageStatus,
+  defaultCustomerId = "",
+  defaultBranchId = "",
   defaultProjectId = "",
 }: BugSubmissionFormProps) {
   const router = useRouter();
@@ -40,19 +49,54 @@ export function BugSubmissionForm({
   const backHref = role === "ADMIN" ? "/admin/issues?view=bugs" : "/employee/issues?view=bugs";
   const detailBaseHref = role === "ADMIN" ? "/admin/issues" : "/employee/issues";
 
-  const initialProjectId =
+  const initialProjectObj =
     defaultProjectId && projects.some((p) => p.id === defaultProjectId)
-      ? defaultProjectId
-      : projects[0]?.id ?? "";
+      ? projects.find((p) => p.id === defaultProjectId) ?? null
+      : projects[0] ?? null;
+
+  const initialCustomerId =
+    defaultCustomerId && customers.some((c) => c.id === defaultCustomerId)
+      ? defaultCustomerId
+      : initialProjectObj?.customerId ?? customers[0]?.id ?? "";
 
   const [state, setState] = useState<BugActionState>({});
   const [isPending, setIsPending] = useState(false);
-  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
+  const [selectedCustomerId, setSelectedCustomerId] =
+    useState(initialCustomerId);
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    defaultBranchId || initialProjectObj?.branchId || ""
+  );
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    initialProjectObj?.id ?? ""
+  );
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [assignedToId, setAssignedToId] = useState("");
   const [progress, setProgress] = useState(0);
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+
+  const selectedCustomer = useMemo(
+    () => customers.find((c) => c.id === selectedCustomerId) ?? null,
+    [customers, selectedCustomerId]
+  );
+
+  const customerBranches = useMemo(
+    () =>
+      (selectedCustomer?.branches ?? []).filter((b) => b.status === "ACTIVE"),
+    [selectedCustomer]
+  );
+
+  const filteredProjects = useMemo(() => {
+    return projects.filter((p) => {
+      if (selectedCustomerId && p.customerId !== selectedCustomerId) {
+        return false;
+      }
+      if (selectedBranchId && p.branchId !== selectedBranchId) {
+        return false;
+      }
+      return true;
+    });
+  }, [projects, selectedCustomerId, selectedBranchId]);
 
   const selectedProject = useMemo(
     () => projects.find((p) => p.id === selectedProjectId) ?? null,
@@ -62,8 +106,38 @@ export function BugSubmissionForm({
   const projectTasks = selectedProject?.tasks ?? [];
   const projectMembers = selectedProject?.members ?? [];
 
+  const handleCustomerChange = (nextCustId: string) => {
+    setSelectedCustomerId(nextCustId);
+    setSelectedBranchId("");
+    const firstMatching = projects.find((p) => p.customerId === nextCustId);
+    setSelectedProjectId(firstMatching?.id ?? "");
+    setSelectedTaskId("");
+    setAssignedToId("");
+  };
+
+  const handleBranchChange = (nextBranchId: string) => {
+    setSelectedBranchId(nextBranchId);
+    const matching = projects.filter(
+      (p) =>
+        (!selectedCustomerId || p.customerId === selectedCustomerId) &&
+        (!nextBranchId || p.branchId === nextBranchId)
+    );
+    if (!matching.some((p) => p.id === selectedProjectId)) {
+      setSelectedProjectId(matching[0]?.id ?? "");
+      setSelectedTaskId("");
+      setAssignedToId("");
+    }
+  };
+
   const handleProjectChange = (nextProjectId: string) => {
     setSelectedProjectId(nextProjectId);
+    const nextProj = projects.find((p) => p.id === nextProjectId);
+    if (nextProj?.customerId && nextProj.customerId !== selectedCustomerId) {
+      setSelectedCustomerId(nextProj.customerId);
+    }
+    if (nextProj?.branchId && nextProj.branchId !== selectedBranchId) {
+      setSelectedBranchId(nextProj.branchId);
+    }
     setSelectedTaskId("");
     setAssignedToId("");
   };
@@ -195,6 +269,55 @@ export function BugSubmissionForm({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
+                htmlFor="bug-customer"
+                className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
+              >
+                Customer
+              </label>
+              <div className="mt-1.5">
+                <SearchableCustomerSelect
+                  id="bug-customer"
+                  name="customerId"
+                  initialOptions={customers}
+                  value={selectedCustomerId}
+                  allowCreate={false}
+                  placeholder="Select Customer..."
+                  onChange={handleCustomerChange}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="bug-branch"
+                className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
+              >
+                Branch{" "}
+                <span className="text-muted-foreground/80">(Optional)</span>
+              </label>
+              <div className="mt-1.5">
+                <SearchableBranchSelect
+                  id="bug-branch"
+                  name="branchId"
+                  branches={customerBranches}
+                  value={selectedBranchId}
+                  disabled={!selectedCustomer || customerBranches.length === 0}
+                  placeholder={
+                    !selectedCustomer
+                      ? "Select customer first"
+                      : customerBranches.length === 0
+                        ? "No active branches"
+                        : "All customer branches"
+                  }
+                  onChange={handleBranchChange}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
                 htmlFor="bug-project"
                 className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
               >
@@ -203,7 +326,7 @@ export function BugSubmissionForm({
               <div className="mt-1.5">
                 <SearchableProjectSelect
                   id="bug-project"
-                  options={projects}
+                  options={filteredProjects}
                   value={selectedProjectId}
                   onChange={handleProjectChange}
                   placeholder="Search project..."

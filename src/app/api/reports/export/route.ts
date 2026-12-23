@@ -12,6 +12,8 @@ const exportQuerySchema = z.object({
   to: z.string().trim().optional(),
   employeeId: z.string().trim().optional(),
   projectId: z.string().trim().optional(),
+  customerId: z.string().trim().optional(),
+  branchId: z.string().trim().optional(),
 });
 
 export async function GET(request: Request) {
@@ -38,6 +40,8 @@ export async function GET(request: Request) {
     to: searchParams.get("to") ?? undefined,
     employeeId: searchParams.get("employeeId") ?? undefined,
     projectId: searchParams.get("projectId") ?? undefined,
+    customerId: searchParams.get("customerId") ?? undefined,
+    branchId: searchParams.get("branchId") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -50,7 +54,8 @@ export async function GET(request: Request) {
     );
   }
 
-  const { format, range, from, to, employeeId, projectId } = parsed.data;
+  const { format, range, from, to, employeeId, projectId, customerId, branchId } =
+    parsed.data;
   try {
     const report = await getAdminReportsData({
       range,
@@ -58,6 +63,8 @@ export async function GET(request: Request) {
       to,
       employeeId,
       projectId,
+      customerId,
+      branchId,
     });
 
     const dateStamp = report.range.to;

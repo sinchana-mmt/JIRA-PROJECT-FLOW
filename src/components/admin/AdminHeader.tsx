@@ -35,9 +35,11 @@ interface AdminHeaderProps {
 const ROUTE_TITLES: Record<string, string> = {
   "/admin": "Dashboard",
   "/admin/employees": "Employees",
+  "/admin/customers": "Customers",
   "/admin/projects": "Projects",
   "/admin/tasks": "Tasks",
   "/admin/issues": "Issues & Follow-ups",
+  "/admin/history": "History",
   "/admin/daily-followups": "Daily Follow-ups",
   "/admin/todo": "My To-Do",
   "/admin/notifications": "Notifications",
@@ -52,6 +54,14 @@ function resolvePageTitle(pathname: string): string {
     return "Edit Employee";
   }
   if (pathname.startsWith("/admin/employees/")) return "Employee Details";
+  if (pathname === "/admin/customers/new") return "Add Customer";
+  if (pathname.startsWith("/admin/customers/") && pathname.endsWith("/edit")) {
+    return "Edit Customer";
+  }
+  if (pathname.startsWith("/admin/customers/") && pathname.includes("/branches/")) {
+    return "Branch Details";
+  }
+  if (pathname.startsWith("/admin/customers/")) return "Customer Dashboard";
   if (pathname === "/admin/projects/new") return "Create Project";
   if (pathname.startsWith("/admin/projects/") && pathname.endsWith("/edit")) {
     return "Edit Project";

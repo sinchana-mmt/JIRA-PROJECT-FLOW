@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import type { TaskPriority, TaskStatus } from "@prisma/client";
 import {
   CheckSquare,
   FolderKanban,
+  GitBranch,
   Calendar,
   Flag,
   AlertCircle,
@@ -31,6 +32,7 @@ interface TaskFormProps {
     title: string;
     description: string;
     projectId: string;
+    branchId?: string;
     assigneeId: string;
     priority: TaskPriority;
     status: TaskStatus;
@@ -73,14 +75,31 @@ export function TaskForm({
 
   const initialProjectId =
     initialData?.projectId ?? defaultProjectId ?? projects[0]?.id ?? "";
+  const initialProjObj = projects.find((p) => p.id === initialProjectId);
 
   const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    initialData?.branchId ?? initialProjObj?.branchId ?? ""
+  );
   const [selectedAssigneeId, setSelectedAssigneeId] = useState(
     initialData?.assigneeId ?? ""
   );
 
   const currentProject = projects.find((p) => p.id === selectedProjectId);
   const projectMembers = currentProject?.members ?? [];
+
+  const branchOptions = useMemo(() => {
+    const raw = currentProject?.customerBranches ?? [];
+    const byId = new Map(raw.map((b) => [b.id, b]));
+    return raw.map((b) => {
+      const parent = b.parentBranchId ? byId.get(b.parentBranchId) : null;
+      const baseName = parent ? `${parent.name} → ${b.name}` : b.name;
+      return {
+        id: b.id,
+        label: `${b.branchCode} · ${baseName}${b.city ? ` (${b.city})` : ""}`,
+      };
+    });
+  }, [currentProject]);
 
   const handleProjectChange = (nextProjectId: string) => {
     setSelectedProjectId(nextProjectId);
@@ -90,6 +109,12 @@ export function TaskForm({
     );
     if (!stillMember) {
       setSelectedAssigneeId("");
+    }
+    const stillBranch = nextProject?.customerBranches.some(
+      (b) => b.id === selectedBranchId
+    );
+    if (!stillBranch) {
+      setSelectedBranchId(nextProject?.branchId ?? "");
     }
   };
 
@@ -310,6 +335,49 @@ export function TaskForm({
               </p>
             )}
           </div>
+        </div>
+
+        {/* Customer Branch / Sub-Branch (Optional) */}
+        <div>
+          <label
+            htmlFor="task-branch"
+            className="block text-xs font-semibold uppercase tracking-wide text-foreground/85"
+          >
+            Customer Branch / Sub-Branch{" "}
+            <span className="font-normal text-muted-foreground/80">
+              ({currentProject?.customerName ?? "No linked customer"} · Optional)
+            </span>
+          </label>
+          <div className="relative mt-1.5">
+            <GitBranch
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground/80"
+              aria-hidden="true"
+            />
+            <select
+              id="task-branch"
+              name="branchId"
+              value={selectedBranchId}
+              disabled={branchOptions.length === 0}
+              onChange={(e) => setSelectedBranchId(e.target.value)}
+              className="w-full rounded-xl border border-border bg-white py-2.5 pr-3.5 pl-10 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:bg-background/60 disabled:text-muted-foreground"
+            >
+              <option value="">
+                {branchOptions.length === 0
+                  ? "No customer branches available for this project"
+                  : "All / General Task"}
+              </option>
+              {branchOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {state.fieldErrors?.branchId?.[0] && (
+            <p className="mt-1 text-xs text-destructive">
+              {state.fieldErrors.branchId[0]}
+            </p>
+          )}
         </div>
 
         {/* Priority, Status, Due Date */}

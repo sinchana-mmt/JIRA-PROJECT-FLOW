@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Building2,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   FolderKanban,
+  GitBranch,
   Loader2,
   Search,
   UserCheck,
@@ -56,6 +58,12 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 }
 
 function KindIcon({ kind }: { kind: GlobalSearchItem["kind"] }) {
+  if (kind === "CUSTOMER") {
+    return <Building2 className="h-4 w-4 text-accent" aria-hidden="true" />;
+  }
+  if (kind === "BRANCH") {
+    return <GitBranch className="h-4 w-4 text-accent" aria-hidden="true" />;
+  }
   if (kind === "PROJECT") {
     return <FolderKanban className="h-4 w-4 text-accent" aria-hidden="true" />;
   }
@@ -96,6 +104,8 @@ export function GlobalSearch({ role }: GlobalSearchProps) {
   const filterOptions = useMemo(() => {
     const base: Array<{ value: SearchResultType; label: string; count?: number }> = [
       { value: "ALL", label: "All" },
+      { value: "CUSTOMER", label: "Customers", count: data?.counts.customers },
+      { value: "BRANCH", label: "Branches", count: data?.counts.branches },
       { value: "PROJECT", label: "Projects", count: data?.counts.projects },
       { value: "TASK", label: "Tasks", count: data?.counts.tasks },
       { value: "ISSUE_KEY", label: "Issue Keys", count: data?.counts.issueKeys },

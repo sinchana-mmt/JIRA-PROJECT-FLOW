@@ -13,7 +13,11 @@ import {
 } from "@prisma/client";
 import { requireAuth } from "@/lib/auth";
 import { generateNextBugKey } from "@/lib/bugs";
-import { getActiveAdminIds, notifyUsers } from "@/lib/notifications";
+import {
+  getActiveAdminIds,
+  notifyUsers,
+  resolveIssueNotificationRecipients,
+} from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
   addBugCommentSchema,
@@ -154,6 +158,8 @@ export async function createBugAction(
   const parsed = createBugSchema.safeParse({
     title: formData.get("title"),
     description: formData.get("description"),
+    customerId: String(formData.get("customerId") ?? ""),
+    branchId: String(formData.get("branchId") ?? ""),
     projectId: formData.get("projectId"),
     taskId: formData.get("taskId") ?? "",
     assignedToId: formData.get("assignedToId") ?? "",
@@ -175,7 +181,14 @@ export async function createBugAction(
   const data = parsed.data;
   const project = await prisma.project.findUnique({
     where: { id: data.projectId },
-    select: { id: true, name: true },
+    select: {
+      id: true,
+      name: true,
+      customerId: true,
+      branchId: true,
+      customer: { select: { id: true, name: true } },
+      branch: { select: { id: true, name: true, branchCode: true } },
+    },
   });
   if (!project) {
     return {
@@ -183,6 +196,45 @@ export async function createBugAction(
       fieldErrors: { projectId: ["Project not found."] },
     };
   }
+
+  const resolvedCustomerId = data.customerId ?? project.customerId;
+  if (data.customerId && project.customerId && data.customerId !== project.customerId) {
+    return {
+      error: "Selected project does not belong to the chosen customer.",
+      fieldErrors: { projectId: ["Project must belong to the chosen customer."] },
+    };
+  }
+
+  let resolvedBranchId: string | null = data.branchId ?? project.branchId ?? null;
+  let resolvedBranchLabel = project.branch
+    ? `${project.branch.branchCode} · ${project.branch.name}`
+    : "Company-wide";
+
+  if (data.branchId && resolvedCustomerId) {
+    const branch = await prisma.customerBranch.findFirst({
+      where: { id: data.branchId, customerId: resolvedCustomerId },
+      select: { id: true, branchCode: true, name: true },
+    });
+    if (!branch) {
+      return {
+        error: "Selected branch does not belong to the chosen customer.",
+        fieldErrors: { branchId: ["Select a branch belonging to the customer."] },
+      };
+    }
+    resolvedBranchId = branch.id;
+    resolvedBranchLabel = `${branch.branchCode} · ${branch.name}`;
+  }
+
+  const customerLabel =
+    project.customer?.name ??
+    (resolvedCustomerId
+      ? (
+          await prisma.customer.findUnique({
+            where: { id: resolvedCustomerId },
+            select: { name: true },
+          })
+        )?.name ?? "Organization"
+      : "Organization");
 
   const allowed = await canAccessProjectForBug(
     user.id,
@@ -239,6 +291,8 @@ export async function createBugAction(
           reproductionSteps: data.reproductionSteps,
           expectedResult: data.expectedResult,
           actualResult: data.actualResult,
+          customerId: resolvedCustomerId,
+          branchId: resolvedBranchId,
           projectId: project.id,
           taskId: data.taskId,
           reportedById: user.id,
@@ -260,17 +314,21 @@ export async function createBugAction(
       await tx.activity.create({
         data: {
           category: "Bug reported",
-          action: `reported ${bugKey} ("${bug.title}") in ${project.name}`,
+          action: `reported ${bugKey} ("${bug.title}") in ${project.name} (${customerLabel})`,
           newValue: data.status,
           description: `Priority: ${data.priority} • Progress: ${data.progress}%${
             assigneeCheck.label ? ` • Assigned: ${assigneeCheck.label}` : ""
           }`,
           actorId: user.id,
+          customerId: resolvedCustomerId,
+          branchId: resolvedBranchId,
           projectId: project.id,
           taskId: data.taskId,
           issueId: bug.id,
         },
       });
+
+      const raisedByLabel = user.name ?? user.email;
 
       if (data.assignedToId) {
         await tx.activity.create({
@@ -280,6 +338,8 @@ export async function createBugAction(
             oldValue: "Unassigned",
             newValue: assigneeCheck.label,
             actorId: user.id,
+            customerId: resolvedCustomerId,
+            branchId: resolvedBranchId,
             projectId: project.id,
             taskId: data.taskId,
             issueId: bug.id,
@@ -290,8 +350,8 @@ export async function createBugAction(
           db: tx,
           recipientIds: [data.assignedToId],
           actorId: user.id,
-          title: `Bug assigned: ${bugKey}`,
-          message: `${user.name ?? user.email} assigned bug "${bug.title}" in ${project.name} to you.`,
+          title: `Bug assigned: ${bugKey} (${customerLabel})`,
+          message: `Customer: ${customerLabel} | Branch: ${resolvedBranchLabel} | Priority: ${data.priority} | Raised by: ${raisedByLabel} — Assigned "${bug.title}" in ${project.name}.`,
           type: NotificationType.BUG_ASSIGNED,
           priority: toNotificationPriority(data.priority),
           projectId: project.id,
@@ -300,14 +360,19 @@ export async function createBugAction(
         });
       }
 
-      const memberIds = await getBugProjectRecipientIds(tx, project.id);
+      const memberIds = await resolveIssueNotificationRecipients({
+        kind: "BUG",
+        projectId: project.id,
+        assignedToId: data.assignedToId,
+        db: tx,
+      });
       const otherMembers = memberIds.filter((id) => id !== data.assignedToId);
       await notifyUsers({
         db: tx,
         recipientIds: otherMembers,
         actorId: user.id,
-        title: `New bug reported: ${bugKey}`,
-        message: `${user.name ?? user.email} reported "${bug.title}" in ${project.name} (${data.priority}).`,
+        title: `New bug reported: ${bugKey} (${customerLabel})`,
+        message: `Customer: ${customerLabel} | Branch: ${resolvedBranchLabel} | Priority: ${data.priority} | Raised by: ${raisedByLabel} — "${bug.title}" in ${project.name}.`,
         type: NotificationType.BUG_REPORTED,
         priority: toNotificationPriority(data.priority),
         projectId: project.id,

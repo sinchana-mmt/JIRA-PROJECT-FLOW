@@ -115,11 +115,15 @@ function revalidateTaskPaths(taskId?: string, projectId?: string) {
   revalidatePath("/admin");
   revalidatePath("/admin/tasks");
   revalidatePath("/admin/projects");
+  revalidatePath("/admin/customers");
+  revalidatePath("/admin/history");
   revalidatePath("/admin/employees");
   revalidatePath("/admin/notifications");
   revalidatePath("/employee");
   revalidatePath("/employee/tasks");
   revalidatePath("/employee/projects");
+  revalidatePath("/employee/customers");
+  revalidatePath("/employee/history");
   revalidatePath("/employee/notifications");
   if (projectId) {
     revalidatePath(`/admin/projects/${projectId}`);
@@ -146,6 +150,7 @@ export async function createTaskAction(
     title: formData.get("title"),
     description: formData.get("description") ?? "",
     projectId: formData.get("projectId"),
+    branchId: String(formData.get("branchId") ?? ""),
     assigneeId: formData.get("assigneeId") ?? "",
     priority: formData.get("priority") ?? "MEDIUM",
     status: formData.get("status") ?? "TODO",
@@ -167,6 +172,7 @@ export async function createTaskAction(
     title,
     description,
     projectId,
+    branchId,
     assigneeId,
     priority,
     status,
@@ -179,7 +185,7 @@ export async function createTaskAction(
 
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, customerId: true, branchId: true },
   });
 
   if (!project) {
@@ -187,6 +193,31 @@ export async function createTaskAction(
       error: "Selected project does not exist.",
       fieldErrors: { projectId: ["Project not found."] },
     };
+  }
+
+  let verifiedBranchId: string | null = project.branchId ?? null;
+  if (branchId) {
+    if (!project.customerId) {
+      return {
+        error: "Link this project to a customer before assigning a branch.",
+        fieldErrors: {
+          branchId: ["This project has no linked customer."],
+        },
+      };
+    }
+    const branch = await prisma.customerBranch.findFirst({
+      where: { id: branchId, customerId: project.customerId },
+      select: { id: true },
+    });
+    if (!branch) {
+      return {
+        error: "Selected branch does not belong to the project's customer.",
+        fieldErrors: {
+          branchId: ["Select a branch belonging to the project's customer."],
+        },
+      };
+    }
+    verifiedBranchId = branch.id;
   }
 
   const assigneeCheck = await verifyAssigneeBelongsToProject(
@@ -213,6 +244,7 @@ export async function createTaskAction(
           title,
           description,
           projectId,
+          branchId: verifiedBranchId,
           assigneeId,
           createdById: admin.id,
           priority,
@@ -247,6 +279,8 @@ export async function createTaskAction(
           newValue: status,
           description: `"${task.title}" in ${project.name} (${progress}% progress)`,
           actorId: admin.id,
+          customerId: project.customerId,
+          branchId: verifiedBranchId,
           projectId,
           taskId: task.id,
         },
@@ -294,6 +328,7 @@ export async function updateTaskAction(
     title: formData.get("title"),
     description: formData.get("description") ?? "",
     projectId: formData.get("projectId"),
+    branchId: String(formData.get("branchId") ?? ""),
     assigneeId: formData.get("assigneeId") ?? "",
     priority: formData.get("priority") ?? "MEDIUM",
     status: formData.get("status") ?? "TODO",
@@ -316,6 +351,7 @@ export async function updateTaskAction(
     title,
     description,
     projectId,
+    branchId,
     assigneeId,
     priority,
     status,
@@ -335,6 +371,39 @@ export async function updateTaskAction(
 
   if (!existing) {
     return { error: "Task not found." };
+  }
+
+  const targetProject = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, customerId: true },
+  });
+  if (!targetProject) {
+    return { error: "Selected project does not exist." };
+  }
+
+  let verifiedBranchId: string | null = null;
+  if (branchId) {
+    if (!targetProject.customerId) {
+      return {
+        error: "Link this project to a customer before assigning a branch.",
+        fieldErrors: {
+          branchId: ["This project has no linked customer."],
+        },
+      };
+    }
+    const branch = await prisma.customerBranch.findFirst({
+      where: { id: branchId, customerId: targetProject.customerId },
+      select: { id: true },
+    });
+    if (!branch) {
+      return {
+        error: "Selected branch does not belong to the project's customer.",
+        fieldErrors: {
+          branchId: ["Select a branch belonging to the project's customer."],
+        },
+      };
+    }
+    verifiedBranchId = branch.id;
   }
 
   const assigneeCheck = await verifyAssigneeBelongsToProject(
@@ -364,6 +433,7 @@ export async function updateTaskAction(
           title,
           description,
           projectId,
+          branchId: verifiedBranchId,
           assigneeId,
           priority,
           status,

@@ -8,6 +8,8 @@ export interface ReportFilterInput {
   to?: string | null;
   employeeId?: string | null;
   projectId?: string | null;
+  customerId?: string | null;
+  branchId?: string | null;
 }
 
 export interface ResolvedReportRange {
@@ -91,6 +93,7 @@ export interface ProjectPerformanceReportRow {
 export interface ReportFilterOption {
   id: string;
   label: string;
+  customerId?: string | null;
 }
 
 export interface AdminReportsData {
@@ -106,6 +109,10 @@ export interface AdminReportsData {
     employeeName: string | null;
     projectId: string | null;
     projectName: string | null;
+    customerId: string | null;
+    customerName: string | null;
+    branchId: string | null;
+    branchName: string | null;
   };
   summary: ReportSummaryMetrics;
   employeeWorkload: EmployeeWorkloadReportRow[];
@@ -117,6 +124,8 @@ export interface AdminReportsData {
   filterOptions: {
     employees: ReportFilterOption[];
     projects: ReportFilterOption[];
+    customers?: ReportFilterOption[];
+    branches?: ReportFilterOption[];
   };
 }
 
@@ -462,9 +471,13 @@ export function buildAdminReportDataset(params: {
   filterOptions: {
     employees: ReportFilterOption[];
     projects: ReportFilterOption[];
+    customers?: ReportFilterOption[];
+    branches?: ReportFilterOption[];
   };
   appliedEmployeeId: string | null;
   appliedProjectId: string | null;
+  appliedCustomerId?: string | null;
+  appliedBranchId?: string | null;
   now?: Date;
 }): AdminReportsData {
   const now = params.now ?? new Date();
@@ -623,6 +636,17 @@ export function buildAdminReportDataset(params: {
       )?.label ?? null
     : null;
 
+  const selectedCustomer = params.appliedCustomerId
+    ? params.filterOptions.customers?.find(
+        (c) => c.id === params.appliedCustomerId,
+      )?.label ?? null
+    : null;
+  const selectedBranch = params.appliedBranchId
+    ? params.filterOptions.branches?.find(
+        (b) => b.id === params.appliedBranchId,
+      )?.label ?? null
+    : null;
+
   return {
     generatedAt: now.toISOString(),
     range: {
@@ -636,6 +660,10 @@ export function buildAdminReportDataset(params: {
       employeeName: selectedEmployee,
       projectId: params.appliedProjectId,
       projectName: selectedProject,
+      customerId: params.appliedCustomerId ?? null,
+      customerName: selectedCustomer,
+      branchId: params.appliedBranchId ?? null,
+      branchName: selectedBranch,
     },
     summary: {
       totalProjects,

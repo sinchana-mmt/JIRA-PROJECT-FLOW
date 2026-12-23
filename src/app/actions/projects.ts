@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { NotificationType, ProjectStatus, Role } from "@prisma/client";
+import { CustomerStatus, NotificationType, ProjectStatus, Role } from "@prisma/client";
 import { requireAuth, requireRole } from "@/lib/auth";
 import { getActiveAdminIds, notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -69,11 +69,16 @@ function buildProjectAssignedMessage(params: {
   return `You have been added to the project "${params.projectName}" by ${params.adminName} on ${timestamp}.${descPart}`;
 }
 
-function revalidateProjectPaths(projectId?: string) {
+function revalidateProjectPaths(projectId?: string, customerIds?: Array<string | null | undefined>) {
   revalidatePath("/admin", "layout");
   revalidatePath("/employee", "layout");
   revalidatePath("/admin");
   revalidatePath("/admin/projects");
+  revalidatePath("/admin/customers");
+  revalidatePath("/admin/history");
+  revalidatePath("/employee/customers");
+  revalidatePath("/employee/projects");
+  revalidatePath("/employee/history");
   revalidatePath("/admin/employees");
   revalidatePath("/admin/notifications");
   revalidatePath("/employee/notifications");
@@ -81,6 +86,12 @@ function revalidateProjectPaths(projectId?: string) {
     revalidatePath(`/admin/projects/${projectId}`);
     revalidatePath(`/admin/projects/${projectId}/edit`);
     revalidatePath(`/employee/projects/${projectId}`);
+  }
+  for (const cid of customerIds ?? []) {
+    if (cid) {
+      revalidatePath(`/admin/customers/${cid}`);
+      revalidatePath(`/employee/customers/${cid}`);
+    }
   }
 }
 
@@ -100,6 +111,8 @@ export async function createProjectAction(
 
   const parsed = createProjectSchema.safeParse({
     name: formData.get("name"),
+    customerId: String(formData.get("customerId") ?? ""),
+    branchId: String(formData.get("branchId") ?? ""),
     description: formData.get("description") ?? "",
     startDate: String(formData.get("startDate") ?? ""),
     deadline: String(formData.get("deadline") ?? ""),
@@ -115,8 +128,52 @@ export async function createProjectAction(
     };
   }
 
-  const { name, description, startDate, deadline, status, progress, memberIds } =
-    parsed.data;
+  const {
+    name,
+    customerId,
+    branchId,
+    description,
+    startDate,
+    deadline,
+    status,
+    progress,
+    memberIds,
+  } = parsed.data;
+
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerId },
+    select: { id: true, name: true, customerCode: true, status: true },
+  });
+
+  if (!customer || customer.status !== CustomerStatus.ACTIVE) {
+    return {
+      error: "Please select an active registered customer for this project.",
+      fieldErrors: {
+        customerId: ["Select an active customer before creating the project."],
+      },
+    };
+  }
+
+  let verifiedBranchId: string | null = null;
+  if (branchId) {
+    const branch = await prisma.customerBranch.findFirst({
+      where: {
+        id: branchId,
+        customerId: customer.id,
+        status: CustomerStatus.ACTIVE,
+      },
+      select: { id: true },
+    });
+    if (!branch) {
+      return {
+        error: "Selected branch must be active and belong to the chosen customer.",
+        fieldErrors: {
+          branchId: ["Select an active branch belonging to the chosen customer."],
+        },
+      };
+    }
+    verifiedBranchId = branch.id;
+  }
 
   const validMemberIds = await verifyValidEmployeeIds(memberIds);
 
@@ -126,6 +183,8 @@ export async function createProjectAction(
       const created = await tx.project.create({
         data: {
           name,
+          customerId: customer.id,
+          branchId: verifiedBranchId,
           description,
           startDate,
           deadline,
@@ -146,8 +205,10 @@ export async function createProjectAction(
       await tx.activity.create({
         data: {
           category: "Project created",
-          action: `created project "${created.name}"`,
+          action: `created project "${created.name}" for ${customer.name} (${customer.customerCode})`,
           actorId: admin.id,
+          customerId: customer.id,
+          branchId: verifiedBranchId,
           projectId: created.id,
         },
       });
@@ -180,7 +241,7 @@ export async function createProjectAction(
     };
   }
 
-  revalidateProjectPaths(createdId);
+  revalidateProjectPaths(createdId, [customer.id]);
   redirect(`/admin/projects/${createdId}`);
 }
 
@@ -201,6 +262,8 @@ export async function updateProjectAction(
   const parsed = updateProjectSchema.safeParse({
     projectId: formData.get("projectId"),
     name: formData.get("name"),
+    customerId: String(formData.get("customerId") ?? ""),
+    branchId: String(formData.get("branchId") ?? ""),
     description: formData.get("description") ?? "",
     startDate: String(formData.get("startDate") ?? ""),
     deadline: String(formData.get("deadline") ?? ""),
@@ -219,6 +282,8 @@ export async function updateProjectAction(
   const {
     projectId,
     name,
+    customerId,
+    branchId,
     description,
     startDate,
     deadline,
@@ -231,6 +296,7 @@ export async function updateProjectAction(
     where: { id: projectId },
     select: {
       id: true,
+      customerId: true,
       status: true,
       archivedAt: true,
       members: { select: { userId: true } },
@@ -239,6 +305,45 @@ export async function updateProjectAction(
 
   if (!existing) {
     return { error: "Project not found." };
+  }
+
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerId },
+    select: { id: true, status: true },
+  });
+
+  if (
+    !customer ||
+    (customer.status !== CustomerStatus.ACTIVE &&
+      customer.id !== existing.customerId)
+  ) {
+    return {
+      error: "Please select a valid active customer.",
+      fieldErrors: {
+        customerId: ["Selected customer is invalid or inactive."],
+      },
+    };
+  }
+
+  let verifiedBranchId: string | null = null;
+  if (branchId) {
+    const branch = await prisma.customerBranch.findFirst({
+      where: {
+        id: branchId,
+        customerId: customer.id,
+        status: CustomerStatus.ACTIVE,
+      },
+      select: { id: true },
+    });
+    if (!branch) {
+      return {
+        error: "Selected branch must be active and belong to the chosen customer.",
+        fieldErrors: {
+          branchId: ["Select an active branch belonging to the chosen customer."],
+        },
+      };
+    }
+    verifiedBranchId = branch.id;
   }
 
   const existingMemberIds = new Set(existing.members.map((m) => m.userId));
@@ -253,6 +358,8 @@ export async function updateProjectAction(
         where: { id: projectId },
         data: {
           name,
+          customerId: customer.id,
+          branchId: verifiedBranchId,
           description,
           startDate,
           deadline,
@@ -311,7 +418,7 @@ export async function updateProjectAction(
     return { error: "Unable to update project right now. Please try again." };
   }
 
-  revalidateProjectPaths(projectId);
+  revalidateProjectPaths(projectId, [existing.customerId, customer.id]);
 
   return {
     success: true,
@@ -675,4 +782,84 @@ export async function addProjectCommentAction(
 
   revalidateProjectPaths(projectId);
   return { success: true, message: "Comment posted." };
+}
+
+/**
+ * Safely associates an existing project (including legacy projects without a customer)
+ * with an active registered customer without modifying historical tasks or comments.
+ */
+export async function assignProjectCustomerAction(
+  projectId: string,
+  customerId: string,
+  branchId?: string
+): Promise<{ success: boolean; error?: string }> {
+  const admin = await requireRole(Role.ADMIN);
+
+  const trimmedCustomerId = customerId.trim();
+  const trimmedBranchId = branchId?.trim() || "";
+  if (!trimmedCustomerId) {
+    return { success: false, error: "Please select a customer." };
+  }
+
+  const [project, customer] = await Promise.all([
+    prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true, name: true, customerId: true },
+    }),
+    prisma.customer.findUnique({
+      where: { id: trimmedCustomerId },
+      select: { id: true, name: true, customerCode: true, status: true },
+    }),
+  ]);
+
+  if (!project) {
+    return { success: false, error: "Project not found." };
+  }
+
+  if (!customer || customer.status !== CustomerStatus.ACTIVE) {
+    return { success: false, error: "Selected customer must be active." };
+  }
+
+  let verifiedBranchId: string | null = null;
+  if (trimmedBranchId) {
+    const branch = await prisma.customerBranch.findFirst({
+      where: {
+        id: trimmedBranchId,
+        customerId: customer.id,
+        status: CustomerStatus.ACTIVE,
+      },
+      select: { id: true },
+    });
+    if (!branch) {
+      return {
+        success: false,
+        error: "Selected branch must belong to the chosen customer.",
+      };
+    }
+    verifiedBranchId = branch.id;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.project.update({
+      where: { id: project.id },
+      data: {
+        customerId: customer.id,
+        branchId: verifiedBranchId,
+      },
+    });
+
+    await tx.activity.create({
+      data: {
+        category: "Customer linked",
+        action: `associated "${project.name}" with customer ${customer.customerCode} (${customer.name})`,
+        actorId: admin.id,
+        customerId: customer.id,
+        branchId: verifiedBranchId,
+        projectId: project.id,
+      },
+    });
+  });
+
+  revalidateProjectPaths(project.id, [project.customerId, customer.id]);
+  return { success: true };
 }

@@ -44,6 +44,7 @@ async function EditTaskContent({
           title: detail.task.title,
           description: detail.task.description ?? "",
           projectId: detail.task.project.id,
+          branchId: detail.task.branch?.id ?? "",
           assigneeId: detail.task.assignee?.id ?? "",
           priority: detail.task.priority,
           status: detail.task.status,

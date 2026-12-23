@@ -19,6 +19,7 @@ import type {
   BugStatusFilter,
   BugSummaryItem,
 } from "@/lib/bugs";
+import type { CustomerSelectOption } from "@/lib/customers";
 import {
   BUG_PRIORITY_OPTIONS,
   BUG_STATUS_OPTIONS,
@@ -35,8 +36,16 @@ interface BugDirectoryClientProps {
   totalCount: number;
   totalPages: number;
   currentPage: number;
-  projects: Array<{ id: string; name: string }>;
+  customers: CustomerSelectOption[];
+  projects: Array<{
+    id: string;
+    name: string;
+    customerId: string | null;
+    branchId: string | null;
+  }>;
   initialQuery: string;
+  initialCustomerId: string;
+  initialBranchId: string;
   initialProjectId: string;
   initialPriority: BugPriorityFilter;
   initialStatus: BugStatusFilter;
@@ -56,8 +65,11 @@ export function BugDirectoryClient({
   totalCount,
   totalPages,
   currentPage,
+  customers,
   projects,
   initialQuery,
+  initialCustomerId,
+  initialBranchId,
   initialProjectId,
   initialPriority,
   initialStatus,
@@ -66,9 +78,32 @@ export function BugDirectoryClient({
   const pathname = usePathname();
   const [searchInput, setSearchInput] = useState(initialQuery);
   const basePath = role === "ADMIN" ? "/admin/issues" : "/employee/issues";
+  const portalBase = role === "ADMIN" ? "/admin" : "/employee";
+
+  const selectedCustomerObj = customers.find((c) => c.id === initialCustomerId);
+  const availableBranches = selectedCustomerObj
+    ? selectedCustomerObj.branches
+    : customers.flatMap((c) =>
+        c.branches.map((b) => ({
+          ...b,
+          name: `${c.name} → ${b.name}`,
+        }))
+      );
+
+  const availableProjects = projects.filter((p) => {
+    if (initialCustomerId !== "all" && p.customerId !== initialCustomerId) {
+      return false;
+    }
+    if (initialBranchId !== "all" && p.branchId !== initialBranchId) {
+      return false;
+    }
+    return true;
+  });
 
   const updateUrl = (overrides: {
     q?: string;
+    customerId?: string;
+    branchId?: string;
     projectId?: string;
     priority?: BugPriorityFilter;
     status?: BugStatusFilter;
@@ -78,12 +113,18 @@ export function BugDirectoryClient({
     next.set("view", "bugs");
 
     const q = overrides.q !== undefined ? overrides.q.trim() : initialQuery;
+    const customerId =
+      overrides.customerId !== undefined ? overrides.customerId : initialCustomerId;
+    const branchId =
+      overrides.branchId !== undefined ? overrides.branchId : initialBranchId;
     const projectId = overrides.projectId ?? initialProjectId;
     const priority = overrides.priority ?? initialPriority;
     const status = overrides.status ?? initialStatus;
     const page = overrides.page ?? 1;
 
     if (q) next.set("q", q);
+    if (customerId && customerId !== "all") next.set("customerId", customerId);
+    if (branchId && branchId !== "all") next.set("branchId", branchId);
     if (projectId && projectId !== "all") next.set("projectId", projectId);
     if (priority !== "all") next.set("priority", priority);
     if (status !== "all") next.set("status", status);
@@ -94,6 +135,8 @@ export function BugDirectoryClient({
 
   const hasFilters =
     Boolean(initialQuery) ||
+    initialCustomerId !== "all" ||
+    initialBranchId !== "all" ||
     initialProjectId !== "all" ||
     initialPriority !== "all" ||
     initialStatus !== "all";
@@ -140,10 +183,52 @@ export function BugDirectoryClient({
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <select
+            aria-label="Filter bugs by customer"
+            value={initialCustomerId}
+            onChange={(e) =>
+              updateUrl({
+                customerId: e.target.value,
+                branchId: "all",
+                projectId: "all",
+                page: 1,
+              })
+            }
+            className="rounded-xl border border-border bg-white px-3 py-2 text-xs font-medium text-foreground focus:border-accent focus:outline-none"
+          >
+            <option value="all">All Customers</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.customerCode} · {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter bugs by branch"
+            value={initialBranchId}
+            disabled={availableBranches.length === 0}
+            onChange={(e) =>
+              updateUrl({
+                branchId: e.target.value,
+                projectId: "all",
+                page: 1,
+              })
+            }
+            className="rounded-xl border border-border bg-white px-3 py-2 text-xs font-medium text-foreground focus:border-accent focus:outline-none disabled:opacity-55"
+          >
+            <option value="all">All Branches</option>
+            {availableBranches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.branchCode} · {b.name}
+              </option>
+            ))}
+          </select>
+
           <SearchableProjectSelect
             id="bug-filter-project"
-            options={projects}
+            options={availableProjects}
             value={initialProjectId === "all" ? "" : initialProjectId}
             onChange={(val) => updateUrl({ projectId: val || "all", page: 1 })}
             placeholder="Filter by project..."
@@ -282,8 +367,31 @@ export function BugDirectoryClient({
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-foreground">
-                      {bug.project?.name ?? "—"}
+                    <td className="px-4 py-3.5">
+                      <p className="font-semibold text-foreground">
+                        {bug.project?.name ?? "—"}
+                      </p>
+                      {bug.customer && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                          <Link
+                            href={`${portalBase}/customers/${bug.customer.id}`}
+                            className="hover:text-accent"
+                          >
+                            {bug.customer.name}
+                          </Link>
+                          {bug.branch && (
+                            <>
+                              <span>·</span>
+                              <Link
+                                href={`${portalBase}/customers/${bug.customer.id}/branches/${bug.branch.id}`}
+                                className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:text-accent"
+                              >
+                                {bug.branch.name}
+                              </Link>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 text-foreground/85">
                       {bug.assignedTo

@@ -31,6 +31,8 @@ export async function getAdminReportsData(
   const range = resolveReportDateRange(filters, now);
   const employeeId = filters.employeeId?.trim() || null;
   const projectId = filters.projectId?.trim() || null;
+  const customerId = filters.customerId?.trim() || null;
+  const branchId = filters.branchId?.trim() || null;
 
   const taskDateFilter = buildTaskDateFilter(range.start, range.end);
 
@@ -38,6 +40,10 @@ export async function getAdminReportsData(
     AND: [
       taskDateFilter,
       ...(projectId ? [{ projectId }] : []),
+      ...(customerId ? [{ project: { customerId } }] : []),
+      ...(branchId
+        ? [{ OR: [{ branchId }, { project: { branchId } }] }]
+        : []),
       ...(employeeId ? [{ assigneeId: employeeId }] : []),
     ],
   };
@@ -45,6 +51,8 @@ export async function getAdminReportsData(
   const projectWhere: Prisma.ProjectWhereInput = {
     AND: [
       ...(projectId ? [{ id: projectId }] : []),
+      ...(customerId ? [{ customerId }] : []),
+      ...(branchId ? [{ branchId }] : []),
       ...(employeeId
         ? [
             {
@@ -71,54 +79,69 @@ export async function getAdminReportsData(
     ...(employeeId ? { id: employeeId } : {}),
   };
 
-  const [projects, tasks, employees, allEmployees, allProjects] =
-    await Promise.all([
-      prisma.project.findMany({
-        where: projectWhere,
-        select: {
-          id: true,
-          name: true,
-          status: true,
-          deadline: true,
-          createdAt: true,
-        },
-        orderBy: [{ createdAt: "desc" }],
-      }),
-      prisma.task.findMany({
-        where: taskWhere,
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          priority: true,
-          projectId: true,
-          assigneeId: true,
-          dueDate: true,
-          createdAt: true,
-          completedAt: true,
-        },
-        orderBy: [{ createdAt: "asc" }],
-      }),
-      prisma.user.findMany({
-        where: employeeWhere,
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          isActive: true,
-        },
-        orderBy: [{ name: "asc" }],
-      }),
-      prisma.user.findMany({
-        where: { role: Role.EMPLOYEE, deletedAt: null },
-        select: { id: true, name: true, email: true },
-        orderBy: [{ name: "asc" }],
-      }),
-      prisma.project.findMany({
-        select: { id: true, name: true },
-        orderBy: [{ name: "asc" }],
-      }),
-    ]);
+  const [
+    projects,
+    tasks,
+    employees,
+    allEmployees,
+    allProjects,
+    allCustomers,
+    allBranches,
+  ] = await Promise.all([
+    prisma.project.findMany({
+      where: projectWhere,
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        deadline: true,
+        createdAt: true,
+      },
+      orderBy: [{ createdAt: "desc" }],
+    }),
+    prisma.task.findMany({
+      where: taskWhere,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        priority: true,
+        projectId: true,
+        assigneeId: true,
+        dueDate: true,
+        createdAt: true,
+        completedAt: true,
+      },
+      orderBy: [{ createdAt: "asc" }],
+    }),
+    prisma.user.findMany({
+      where: employeeWhere,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isActive: true,
+      },
+      orderBy: [{ name: "asc" }],
+    }),
+    prisma.user.findMany({
+      where: { role: Role.EMPLOYEE, deletedAt: null },
+      select: { id: true, name: true, email: true },
+      orderBy: [{ name: "asc" }],
+    }),
+    prisma.project.findMany({
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }],
+    }),
+    prisma.customer.findMany({
+      select: { id: true, customerCode: true, name: true },
+      orderBy: [{ name: "asc" }],
+    }),
+    prisma.customerBranch.findMany({
+      select: { id: true, branchCode: true, name: true, customerId: true },
+      orderBy: [{ name: "asc" }],
+    }),
+  ]);
 
   return buildAdminReportDataset({
     range,
@@ -134,9 +157,20 @@ export async function getAdminReportsData(
         id: proj.id,
         label: proj.name,
       })),
+      customers: allCustomers.map((c) => ({
+        id: c.id,
+        label: `${c.customerCode} · ${c.name}`,
+      })),
+      branches: allBranches.map((b) => ({
+        id: b.id,
+        label: `${b.branchCode} · ${b.name}`,
+        customerId: b.customerId,
+      })),
     },
     appliedEmployeeId: employeeId,
     appliedProjectId: projectId,
+    appliedCustomerId: customerId,
+    appliedBranchId: branchId,
     now,
   });
 }

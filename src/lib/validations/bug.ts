@@ -44,6 +44,16 @@ export const createBugSchema = z.object({
     .trim()
     .min(5, "Please describe the bug clearly (at least 5 characters).")
     .max(4000, "Description must be 4000 characters or fewer."),
+  customerId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  branchId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null)),
   projectId: z.string().trim().min(1, "Please select a related project."),
   taskId: z
     .string()

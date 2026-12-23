@@ -450,6 +450,37 @@ export function IssueDetailClient({
               </span>
             </div>
 
+            {issue.customer && (
+              <div className="flex items-center justify-between border-b border-border pb-2.5">
+                <span className="text-muted-foreground">Customer</span>
+                <Link
+                  href={`${isAdmin ? "/admin" : "/employee"}/customers/${issue.customer.id}`}
+                  className="font-semibold text-foreground hover:text-accent hover:underline"
+                >
+                  {issue.customer.customerCode} · {issue.customer.name}
+                </Link>
+              </div>
+            )}
+
+            {issue.branch && (
+              <div className="flex items-center justify-between border-b border-border pb-2.5">
+                <span className="text-muted-foreground">Branch</span>
+                {issue.customer ? (
+                  <Link
+                    href={`${isAdmin ? "/admin" : "/employee"}/customers/${issue.customer.id}/branches/${issue.branch.id}`}
+                    className="font-semibold text-foreground hover:text-accent hover:underline"
+                  >
+                    {issue.branch.branchCode} · {issue.branch.name}
+                    {issue.branch.city ? ` (${issue.branch.city})` : ""}
+                  </Link>
+                ) : (
+                  <span className="font-semibold text-foreground">
+                    {issue.branch.branchCode} · {issue.branch.name}
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <span className="text-muted-foreground">Reported By</span>
               <span className="font-semibold text-foreground">

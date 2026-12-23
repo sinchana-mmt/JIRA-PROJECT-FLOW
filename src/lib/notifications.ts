@@ -236,3 +236,108 @@ export async function detectAndNotifyOverdueTasks(
 ): Promise<OverdueDetectionResult> {
   return runOverdueTaskDetection(prisma, now);
 }
+
+export interface IssueNotificationRules {
+  ticketNotifyAdmins: boolean;
+  ticketNotifyDepartment: boolean;
+  ticketNotifyProjectMembers: boolean;
+  bugNotifyAdmins: boolean;
+  bugNotifyProjectMembers: boolean;
+  bugNotifyDepartment: boolean;
+}
+
+export async function getIssueNotificationRules(
+  db: NotificationDbClient = prisma,
+): Promise<IssueNotificationRules> {
+  const row = await db.workspaceSettings.findUnique({
+    where: { id: "default" },
+    select: {
+      ticketNotifyAdmins: true,
+      ticketNotifyDepartment: true,
+      ticketNotifyProjectMembers: true,
+      bugNotifyAdmins: true,
+      bugNotifyProjectMembers: true,
+      bugNotifyDepartment: true,
+    },
+  });
+
+  return {
+    ticketNotifyAdmins: row?.ticketNotifyAdmins ?? true,
+    ticketNotifyDepartment: row?.ticketNotifyDepartment ?? true,
+    ticketNotifyProjectMembers: row?.ticketNotifyProjectMembers ?? true,
+    bugNotifyAdmins: row?.bugNotifyAdmins ?? true,
+    bugNotifyProjectMembers: row?.bugNotifyProjectMembers ?? true,
+    bugNotifyDepartment: row?.bugNotifyDepartment ?? false,
+  };
+}
+
+/**
+ * Resolves unique authorized recipient user IDs for a newly raised Ticket or Bug
+ * using WorkspaceSettings rules plus record-level project/department permissions.
+ */
+export async function resolveIssueNotificationRecipients(params: {
+  kind: "TICKET" | "BUG";
+  departmentId?: string | null;
+  projectId?: string | null;
+  assignedToId?: string | null;
+  extraRecipientIds?: Array<string | null | undefined>;
+  db?: NotificationDbClient;
+}): Promise<string[]> {
+  const db = params.db ?? prisma;
+  const rules = await getIssueNotificationRules(db);
+
+  const includeAdmins =
+    params.kind === "TICKET"
+      ? rules.ticketNotifyAdmins
+      : rules.bugNotifyAdmins;
+  const includeDepartment =
+    params.kind === "TICKET"
+      ? rules.ticketNotifyDepartment
+      : rules.bugNotifyDepartment;
+  const includeProjectMembers =
+    params.kind === "TICKET"
+      ? rules.ticketNotifyProjectMembers
+      : rules.bugNotifyProjectMembers;
+
+  const [adminIds, deptMemberIds, projectMemberIds] = await Promise.all([
+    includeAdmins ? getActiveAdminIds(db) : Promise.resolve([]),
+    includeDepartment && params.departmentId
+      ? db.user
+          .findMany({
+            where: {
+              role: Role.EMPLOYEE,
+              isActive: true,
+              deletedAt: null,
+              departmentId: params.departmentId,
+            },
+            select: { id: true },
+          })
+          .then((rows) => rows.map((r) => r.id))
+      : Promise.resolve([]),
+    includeProjectMembers && params.projectId
+      ? db.projectMember
+          .findMany({
+            where: {
+              projectId: params.projectId,
+              user: { isActive: true, deletedAt: null },
+            },
+            select: { userId: true },
+          })
+          .then((rows) => rows.map((r) => r.userId))
+      : Promise.resolve([]),
+  ]);
+
+  // Restrict department employees if a project is scoped?
+  // Note: Admins & Project Members & Assignee always authorized; Department members authorized to route/triage the ticket.
+  return Array.from(
+    new Set([
+      ...adminIds,
+      ...deptMemberIds,
+      ...projectMemberIds,
+      ...(params.assignedToId ? [params.assignedToId] : []),
+      ...(params.extraRecipientIds ?? []).filter((id): id is string =>
+        Boolean(id)
+      ),
+    ])
+  );
+}

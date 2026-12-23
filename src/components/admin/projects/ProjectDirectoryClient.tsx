@@ -22,6 +22,7 @@ import type {
   ProjectStatusFilter,
   ProjectSortOption,
 } from "@/lib/projects";
+import type { CustomerSelectOption } from "@/lib/customers";
 import { isProjectOverdue } from "@/lib/project-progress";
 import {
   archiveProjectAction,
@@ -31,11 +32,14 @@ import { UserAvatar } from "@/components/UserAvatar";
 
 interface ProjectDirectoryClientProps {
   projects: ProjectSummary[];
+  customers: CustomerSelectOption[];
   totalCount: number;
   totalPages: number;
   currentPage: number;
   initialQuery: string;
   initialStatus: ProjectStatusFilter;
+  initialCustomerId: string;
+  initialBranchId: string;
   initialSort: ProjectSortOption;
 }
 
@@ -54,11 +58,14 @@ function formatDate(date: Date | null): string {
  */
 export function ProjectDirectoryClient({
   projects,
+  customers,
   totalCount,
   totalPages,
   currentPage,
   initialQuery,
   initialStatus,
+  initialCustomerId,
+  initialBranchId,
   initialSort,
 }: ProjectDirectoryClientProps) {
   const router = useRouter();
@@ -72,20 +79,38 @@ export function ProjectDirectoryClient({
   const [rowActionError, setRowActionError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const selectedCustomerObj = customers.find((c) => c.id === initialCustomerId);
+  const availableBranches = selectedCustomerObj
+    ? selectedCustomerObj.branches
+    : customers.flatMap((c) =>
+        c.branches.map((b) => ({
+          ...b,
+          name: `${c.name} → ${b.name}`,
+        }))
+      );
+
   const updateUrl = (params: {
     q?: string;
     status?: ProjectStatusFilter;
+    customerId?: string;
+    branchId?: string;
     sort?: ProjectSortOption;
     page?: number;
   }) => {
     const next = new URLSearchParams();
     const q = params.q !== undefined ? params.q.trim() : initialQuery;
     const status = params.status ?? initialStatus;
+    const customerId =
+      params.customerId !== undefined ? params.customerId : initialCustomerId;
+    const branchId =
+      params.branchId !== undefined ? params.branchId : initialBranchId;
     const sort = params.sort ?? initialSort;
     const page = params.page ?? 1;
 
     if (q) next.set("q", q);
     if (status !== "all") next.set("status", status);
+    if (customerId && customerId !== "all") next.set("customerId", customerId);
+    if (branchId && branchId !== "all") next.set("branchId", branchId);
     if (sort !== "newest") next.set("sort", sort);
     if (page > 1) next.set("page", String(page));
 
@@ -175,6 +200,46 @@ export function ProjectDirectoryClient({
             <option value="ON_HOLD">On Hold</option>
             <option value="COMPLETED">Completed</option>
             <option value="ARCHIVED">Archived</option>
+          </select>
+
+          <select
+            aria-label="Filter by customer"
+            value={initialCustomerId}
+            onChange={(e) =>
+              updateUrl({
+                customerId: e.target.value,
+                branchId: "all",
+                page: 1,
+              })
+            }
+            className="max-w-[180px] rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:outline-none"
+          >
+            <option value="all">All Customers</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.customerCode} · {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by branch"
+            value={initialBranchId}
+            disabled={availableBranches.length === 0}
+            onChange={(e) =>
+              updateUrl({
+                branchId: e.target.value,
+                page: 1,
+              })
+            }
+            className="max-w-[190px] rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-foreground/85 focus:border-accent focus:outline-none disabled:opacity-55"
+          >
+            <option value="all">All Branches</option>
+            {availableBranches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.branchCode} · {b.name}
+              </option>
+            ))}
           </select>
 
           <select
@@ -289,13 +354,38 @@ export function ProjectDirectoryClient({
                           {serialNo}
                         </td>
 
-                        <td className="max-w-[180px] px-4 py-3.5">
+                        <td className="max-w-[200px] px-4 py-3.5">
                           <Link
                             href={`/admin/projects/${project.id}`}
                             className="block truncate font-semibold text-foreground hover:text-accent"
                           >
                             {project.name}
                           </Link>
+                          {project.customer ? (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <Link
+                                href={`/admin/customers/${project.customer.id}`}
+                                className="truncate font-medium text-muted-foreground hover:text-accent"
+                              >
+                                {project.customer.customerCode} · {project.customer.name}
+                              </Link>
+                              {project.branch && (
+                                <Link
+                                  href={`/admin/customers/${project.customer.id}/branches/${project.branch.id}`}
+                                  className="rounded bg-secondary px-1.5 py-0.5 font-medium text-foreground hover:text-accent"
+                                >
+                                  {project.branch.name}
+                                  {project.branch.city
+                                    ? ` (${project.branch.city})`
+                                    : ""}
+                                </Link>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground/70">
+                              No customer
+                            </span>
+                          )}
                         </td>
 
                         <td className="max-w-[220px] px-4 py-3.5">
@@ -453,6 +543,30 @@ export function ProjectDirectoryClient({
                   </div>
 
                   <div className="mt-3 space-y-2 rounded-xl bg-background p-3 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Customer</span>
+                      {project.customer ? (
+                        <Link
+                          href={`/admin/customers/${project.customer.id}`}
+                          className="font-semibold text-accent hover:underline"
+                        >
+                          {project.customer.name}
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground/80">Unlinked</span>
+                      )}
+                    </div>
+                    {project.customer && project.branch && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Branch</span>
+                        <Link
+                          href={`/admin/customers/${project.customer.id}/branches/${project.branch.id}`}
+                          className="font-medium text-foreground hover:text-accent"
+                        >
+                          {project.branch.branchCode} · {project.branch.name}
+                        </Link>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Members</span>
                       <span className="font-medium text-foreground">

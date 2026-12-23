@@ -18,6 +18,8 @@ async function AdminReportsContent({
     to?: string;
     employeeId?: string;
     projectId?: string;
+    customerId?: string;
+    branchId?: string;
   }>;
 }) {
   await requireRole(Role.ADMIN);
@@ -29,6 +31,8 @@ async function AdminReportsContent({
     to: resolved.to,
     employeeId: resolved.employeeId,
     projectId: resolved.projectId,
+    customerId: resolved.customerId,
+    branchId: resolved.branchId,
   });
 
   return <AdminReportsClient data={data} />;
@@ -43,6 +47,8 @@ export default function AdminReportsPage({
     to?: string;
     employeeId?: string;
     projectId?: string;
+    customerId?: string;
+    branchId?: string;
   }>;
 }) {
   return (

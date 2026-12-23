@@ -34,9 +34,11 @@ interface EmployeeHeaderProps {
 
 const ROUTE_TITLES: Record<string, string> = {
   "/employee": "Dashboard",
+  "/employee/customers": "Customers",
   "/employee/projects": "My Projects",
   "/employee/tasks": "My Tasks",
   "/employee/issues": "Issues & Follow-ups",
+  "/employee/history": "My History",
   "/employee/todo": "My To-Do",
   "/employee/daily-followup": "Daily Follow-up / Work Documentation",
   "/employee/reports": "My Workload",
@@ -46,6 +48,13 @@ const ROUTE_TITLES: Record<string, string> = {
 
 function resolvePageTitle(pathname: string): string {
   if (ROUTE_TITLES[pathname]) return ROUTE_TITLES[pathname];
+  if (
+    pathname.startsWith("/employee/customers/") &&
+    pathname.includes("/branches/")
+  ) {
+    return "Branch Details";
+  }
+  if (pathname.startsWith("/employee/customers/")) return "Customer Overview";
   if (pathname === "/employee/issues/new") return "Report Issue";
   if (pathname.startsWith("/employee/issues/")) return "Issue Details";
   if (pathname.startsWith("/employee/projects/")) return "Project Details";

@@ -16,6 +16,7 @@ import {
   type ProjectSortOption,
   type ProjectStatusFilter,
 } from "@/lib/projects";
+import { getCustomerSelectOptions } from "@/lib/customers";
 import { ProjectDirectoryClient } from "@/components/admin/projects/ProjectDirectoryClient";
 
 export const metadata: Metadata = {
@@ -26,6 +27,8 @@ export const metadata: Metadata = {
 interface ProjectsSearchParams {
   q?: string;
   status?: string;
+  customerId?: string;
+  branchId?: string;
   sort?: string;
   page?: string;
 }
@@ -69,20 +72,25 @@ async function ProjectsDirectoryContent({
   const params = await searchParamsPromise;
   const q = params.q?.trim() ?? "";
   const status = parseStatus(params.status);
+  const customerId = params.customerId?.trim() || "all";
+  const branchId = params.branchId?.trim() || "all";
   const sort = parseSort(params.sort);
   const parsedPage = Number.parseInt(params.page ?? "1", 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
-  const [stats, directory] = await Promise.all([
+  const [stats, directory, customers] = await Promise.all([
     getProjectStatsSummary(),
     listProjects({
       q,
       status,
+      customerId,
+      branchId,
       sort,
       page,
       pageSize: 10,
       viewer: { id: admin.id, role: admin.role },
     }),
+    getCustomerSelectOptions(),
   ]);
 
   return (
@@ -168,11 +176,14 @@ async function ProjectsDirectoryContent({
 
       <ProjectDirectoryClient
         projects={directory.projects}
+        customers={customers}
         totalCount={directory.totalCount}
         totalPages={directory.totalPages}
         currentPage={directory.currentPage}
         initialQuery={q}
         initialStatus={status}
+        initialCustomerId={customerId}
+        initialBranchId={branchId}
         initialSort={sort}
       />
     </div>

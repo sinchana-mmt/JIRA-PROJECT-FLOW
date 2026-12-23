@@ -47,6 +47,8 @@ interface IssueSearchParams {
   type?: string;
   priority?: string;
   status?: string;
+  customerId?: string;
+  branchId?: string;
   projectId?: string;
   page?: string;
 }
@@ -81,6 +83,8 @@ async function EmployeeIssuesContent({
 
   const activeView = params.view === "bugs" ? "bugs" : "tickets";
   const q = params.q?.trim() ?? "";
+  const customerId = params.customerId?.trim() || "all";
+  const branchId = params.branchId?.trim() || "all";
   const projectId = params.projectId?.trim() || "all";
   const parsedPage = Number.parseInt(params.page ?? "1", 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -164,6 +168,8 @@ async function EmployeeIssuesContent({
       listBugs({
         viewer: { id: employee.id, role: employee.role },
         q,
+        customerId,
+        branchId,
         projectId,
         priority: bugPriority,
         status: bugStatus,
@@ -244,11 +250,16 @@ async function EmployeeIssuesContent({
           totalCount={bugDirectory.totalCount}
           totalPages={bugDirectory.totalPages}
           currentPage={bugDirectory.currentPage}
+          customers={bugFormOptions.customers}
           projects={bugFormOptions.projects.map((p) => ({
             id: p.id,
             name: p.name,
+            customerId: p.customerId,
+            branchId: p.branchId,
           }))}
           initialQuery={q}
+          initialCustomerId={customerId}
+          initialBranchId={branchId}
           initialProjectId={projectId}
           initialPriority={bugPriority}
           initialStatus={bugStatus}
@@ -283,6 +294,8 @@ async function EmployeeIssuesContent({
       issueType,
       priority,
       status,
+      customerId,
+      branchId,
       projectId,
       page,
       pageSize: 10,
@@ -363,6 +376,7 @@ async function EmployeeIssuesContent({
         totalPages={directory.totalPages}
         currentPage={directory.currentPage}
         departments={formOptions.departments}
+        customers={formOptions.customers}
         projects={formOptions.projects}
         employees={[]}
         hasEmployeeDepartment={Boolean(employee.departmentId)}
@@ -372,6 +386,8 @@ async function EmployeeIssuesContent({
         initialPriority={priority}
         initialStatus={status}
         initialDepartmentId="all"
+        initialCustomerId={customerId}
+        initialBranchId={branchId}
         initialProjectId={projectId}
         initialAssignedToId="all"
       />

@@ -52,6 +52,11 @@ const baseTaskSchema = z.object({
     .optional()
     .transform((value) => (value && value.length > 0 ? value : null)),
   projectId: z.string().trim().min(1, "Please select a project."),
+  branchId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : null)),
   assigneeId: z
     .string()
     .trim()

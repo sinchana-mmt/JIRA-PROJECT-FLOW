@@ -721,6 +721,37 @@ export function BugDetailClient({
           <section className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-3 text-xs">
             <h3 className="text-base font-bold text-foreground">Bug Details</h3>
 
+            {bug.customer && (
+              <div className="flex items-center justify-between border-b border-border pb-2.5">
+                <span className="text-muted-foreground">Customer</span>
+                <Link
+                  href={`${isAdmin ? "/admin" : "/employee"}/customers/${bug.customer.id}`}
+                  className="font-semibold text-foreground hover:text-accent hover:underline"
+                >
+                  {bug.customer.customerCode} · {bug.customer.name}
+                </Link>
+              </div>
+            )}
+
+            {bug.branch && (
+              <div className="flex items-center justify-between border-b border-border pb-2.5">
+                <span className="text-muted-foreground">Branch</span>
+                {bug.customer ? (
+                  <Link
+                    href={`${isAdmin ? "/admin" : "/employee"}/customers/${bug.customer.id}/branches/${bug.branch.id}`}
+                    className="font-semibold text-foreground hover:text-accent hover:underline"
+                  >
+                    {bug.branch.branchCode} · {bug.branch.name}
+                    {bug.branch.city ? ` (${bug.branch.city})` : ""}
+                  </Link>
+                ) : (
+                  <span className="font-semibold text-foreground">
+                    {bug.branch.branchCode} · {bug.branch.name}
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <span className="flex items-center gap-1.5 text-muted-foreground">
                 <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />

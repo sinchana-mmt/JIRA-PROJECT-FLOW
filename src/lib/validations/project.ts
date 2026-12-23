@@ -43,6 +43,15 @@ const baseProjectObject = z.object({
     .trim()
     .min(2, "Project name must be at least 2 characters.")
     .max(120, "Project name must be 120 characters or fewer."),
+  customerId: z
+    .string()
+    .trim()
+    .min(1, "Please select a customer."),
+  branchId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : null)),
   description: z
     .string()
     .trim()
@@ -107,6 +116,8 @@ export const createProjectSchema = baseProjectObject
   .superRefine(validateProjectDates)
   .transform((data) => ({
     name: data.name,
+    customerId: data.customerId,
+    branchId: data.branchId,
     description: data.description,
     startDate: parseOptionalDateInput(data.startDate) as Date | null,
     deadline: parseOptionalDateInput(data.deadline) as Date | null,
@@ -123,6 +134,8 @@ export const updateProjectSchema = baseProjectObject
   .transform((data) => ({
     projectId: data.projectId,
     name: data.name,
+    customerId: data.customerId,
+    branchId: data.branchId,
     description: data.description,
     startDate: parseOptionalDateInput(data.startDate) as Date | null,
     deadline: parseOptionalDateInput(data.deadline) as Date | null,

@@ -13,6 +13,10 @@ import {
   getAttachmentsForTarget,
   type AttachmentItem,
 } from "@/lib/collaboration";
+import {
+  getCustomerSelectOptions,
+  type CustomerSelectOption,
+} from "@/lib/customers";
 
 export type BugPriorityFilter = "all" | IssuePriority;
 export type BugStatusFilter =
@@ -48,6 +52,8 @@ export interface BugSummaryItem {
   reviewDecision: string | null;
   createdAt: Date;
   updatedAt: Date;
+  customer: { id: string; customerCode: string; name: string } | null;
+  branch: { id: string; branchCode: string; name: string; city: string | null } | null;
   project: { id: string; name: string } | null;
   task: { id: string; issueKey: string; title: string } | null;
   reportedBy: {
@@ -92,6 +98,8 @@ export interface BugDetailResult {
     closedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
+    customer: { id: string; customerCode: string; name: string } | null;
+    branch: { id: string; branchCode: string; name: string; city: string | null } | null;
     project: {
       id: string;
       name: string;
@@ -172,6 +180,8 @@ export interface BugFormProjectOption {
   id: string;
   name: string;
   status: ProjectStatus;
+  customerId: string | null;
+  branchId: string | null;
   members: BugProjectMemberOption[];
   tasks: Array<{ id: string; issueKey: string; title: string }>;
 }
@@ -265,6 +275,8 @@ export async function getBugStatsSummary(viewer: BugViewer) {
 export async function listBugs(query: {
   viewer: BugViewer;
   q?: string;
+  customerId?: string;
+  branchId?: string;
   projectId?: string;
   priority?: BugPriorityFilter;
   status?: BugStatusFilter;
@@ -297,6 +309,12 @@ export async function listBugs(query: {
   const where: Prisma.IssueWhereInput = {
     AND: [
       buildBugVisibilityWhere(query.viewer),
+      ...(query.customerId && query.customerId !== "all"
+        ? [{ OR: [{ customerId: query.customerId }, { project: { customerId: query.customerId } }] }]
+        : []),
+      ...(query.branchId && query.branchId !== "all"
+        ? [{ OR: [{ branchId: query.branchId }, { project: { branchId: query.branchId } }] }]
+        : []),
       ...(query.projectId && query.projectId !== "all"
         ? [{ projectId: query.projectId }]
         : []),
@@ -325,6 +343,10 @@ export async function listBugs(query: {
                     mode: "insensitive" as const,
                   },
                 },
+                { customer: { name: { contains: q, mode: "insensitive" as const } } },
+                { customer: { customerCode: { contains: q, mode: "insensitive" as const } } },
+                { branch: { name: { contains: q, mode: "insensitive" as const } } },
+                { branch: { branchCode: { contains: q, mode: "insensitive" as const } } },
               ],
             },
           ]
@@ -351,6 +373,8 @@ export async function listBugs(query: {
       reviewDecision: true,
       createdAt: true,
       updatedAt: true,
+      customer: { select: { id: true, customerCode: true, name: true } },
+      branch: { select: { id: true, branchCode: true, name: true, city: true } },
       project: { select: { id: true, name: true } },
       task: { select: { id: true, issueKey: true, title: true } },
       reportedBy: {
@@ -379,6 +403,8 @@ export async function listBugs(query: {
       reviewDecision: r.reviewDecision,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
+      customer: r.customer,
+      branch: r.branch,
       project: r.project,
       task: r.task,
       reportedBy: r.reportedBy,
@@ -423,6 +449,8 @@ export async function getBugById(
       closedAt: true,
       createdAt: true,
       updatedAt: true,
+      customer: { select: { id: true, customerCode: true, name: true } },
+      branch: { select: { id: true, branchCode: true, name: true, city: true } },
       project: {
         select: {
           id: true,
@@ -561,6 +589,8 @@ export async function getBugById(
       closedAt: row.closedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      customer: row.customer,
+      branch: row.branch,
       project: {
         id: row.project.id,
         name: row.project.name,
@@ -600,49 +630,58 @@ export async function getBugById(
 }
 
 export async function getBugFormOptions(viewer: BugViewer): Promise<{
+  customers: CustomerSelectOption[];
   projects: BugFormProjectOption[];
 }> {
-  const projects = await prisma.project.findMany({
-    where:
-      viewer.role === Role.EMPLOYEE
-        ? {
-            status: { not: ProjectStatus.ARCHIVED },
-            members: { some: { userId: viewer.id } },
-          }
-        : { status: { not: ProjectStatus.ARCHIVED } },
-    orderBy: [{ name: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      status: true,
-      members: {
-        orderBy: { assignedAt: "asc" },
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              image: true,
-              employeeId: true,
-              department: true,
+  const [customers, projects] = await Promise.all([
+    getCustomerSelectOptions(null, viewer),
+    prisma.project.findMany({
+      where:
+        viewer.role === Role.EMPLOYEE
+          ? {
+              status: { not: ProjectStatus.ARCHIVED },
+              members: { some: { userId: viewer.id } },
+            }
+          : { status: { not: ProjectStatus.ARCHIVED } },
+      orderBy: [{ name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        customerId: true,
+        branchId: true,
+        members: {
+          orderBy: { assignedAt: "asc" },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                image: true,
+                employeeId: true,
+                department: true,
+              },
             },
           },
         },
+        tasks: {
+          where: { parentTaskId: null },
+          orderBy: { createdAt: "desc" },
+          select: { id: true, issueKey: true, title: true },
+        },
       },
-      tasks: {
-        where: { parentTaskId: null },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, issueKey: true, title: true },
-      },
-    },
-  });
+    }),
+  ]);
 
   return {
+    customers,
     projects: projects.map((p) => ({
       id: p.id,
       name: p.name,
       status: p.status,
+      customerId: p.customerId,
+      branchId: p.branchId,
       members: p.members.map((m) => m.user),
       tasks: p.tasks,
     })),

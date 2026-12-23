@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  Building2,
   FolderKanban,
   CheckSquare,
   AlertOctagon,
+  History,
   ListTodo,
   ClipboardList,
   BarChart3,
@@ -29,13 +31,15 @@ export interface EmployeeNavItem {
 
 export const EMPLOYEE_NAV_ITEMS: readonly EmployeeNavItem[] = [
   { label: "Dashboard", href: "/employee", icon: LayoutDashboard },
+  { label: "Customers", href: "/employee/customers", icon: Building2 },
   { label: "My Projects", href: "/employee/projects", icon: FolderKanban },
   { label: "My Tasks", href: "/employee/tasks", icon: CheckSquare },
   { label: "Issues & Follow-ups", href: "/employee/issues", icon: AlertOctagon },
+  { label: "My History", href: "/employee/history", icon: History },
+  { label: "Notifications", href: "/employee/notifications", icon: Bell },
   { label: "My To-Do", href: "/employee/todo", icon: ListTodo },
   { label: "Daily Follow-up", href: "/employee/daily-followup", icon: ClipboardList },
   { label: "My Workload", href: "/employee/reports", icon: BarChart3 },
-  { label: "Notifications", href: "/employee/notifications", icon: Bell },
   { label: "Profile", href: "/employee/profile", icon: User },
 ];
 

@@ -1,6 +1,18 @@
-export type SearchResultType = "ALL" | "PROJECT" | "TASK" | "ISSUE_KEY" | "EMPLOYEE";
+export type SearchResultType =
+  | "ALL"
+  | "CUSTOMER"
+  | "BRANCH"
+  | "PROJECT"
+  | "TASK"
+  | "ISSUE_KEY"
+  | "EMPLOYEE";
 
-export type SearchItemKind = "PROJECT" | "TASK" | "EMPLOYEE";
+export type SearchItemKind =
+  | "CUSTOMER"
+  | "BRANCH"
+  | "PROJECT"
+  | "TASK"
+  | "EMPLOYEE";
 
 export interface GlobalSearchItem {
   id: string;
@@ -22,6 +34,8 @@ export interface GlobalSearchResponse {
   pageSize: number;
   totalPages: number;
   counts: {
+    customers: number;
+    branches: number;
     projects: number;
     tasks: number;
     issueKeys: number;

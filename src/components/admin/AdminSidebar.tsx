@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  Building2,
   FolderKanban,
   CheckSquare,
   ClipboardList,
   AlertOctagon,
   ListTodo,
+  History,
   Bell,
   BarChart3,
   Settings,
@@ -31,14 +33,16 @@ export interface AdminNavItem {
 
 export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
-  { label: "Employees", href: "/admin/employees", icon: Users },
+  { label: "Customers", href: "/admin/customers", icon: Building2 },
   { label: "Projects", href: "/admin/projects", icon: FolderKanban },
   { label: "Tasks", href: "/admin/tasks", icon: CheckSquare },
+  { label: "Employees", href: "/admin/employees", icon: Users },
   { label: "Issues & Follow-ups", href: "/admin/issues", icon: AlertOctagon },
+  { label: "Reports", href: "/admin/reports", icon: BarChart3 },
+  { label: "History", href: "/admin/history", icon: History },
+  { label: "Notifications", href: "/admin/notifications", icon: Bell },
   { label: "Daily Follow-ups", href: "/admin/daily-followups", icon: ClipboardList },
   { label: "My To-Do", href: "/admin/todo", icon: ListTodo },
-  { label: "Notifications", href: "/admin/notifications", icon: Bell },
-  { label: "Reports", href: "/admin/reports", icon: BarChart3 },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 

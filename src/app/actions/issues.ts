@@ -9,8 +9,13 @@ import {
   Role,
 } from "@prisma/client";
 import { requireAuth, requireRole } from "@/lib/auth";
+import { buildEmployeeCustomerAccessWhere } from "@/lib/customers";
 import { generateNextTicketKey } from "@/lib/issues";
-import { getActiveAdminIds, notifyUsers } from "@/lib/notifications";
+import {
+  getActiveAdminIds,
+  notifyUsers,
+  resolveIssueNotificationRecipients,
+} from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
   addIssueNoteSchema,
@@ -18,6 +23,7 @@ import {
   issuePriorityEnum,
   issueStatusEnum,
   updateEmployeeIssueSchema,
+  updateIssueNotificationRulesSchema,
   updateResolutionSchema,
 } from "@/lib/validations/issue";
 
@@ -79,6 +85,8 @@ export async function createIssueAction(
   const parsed = createIssueSchema.safeParse({
     title: formData.get("title"),
     description: formData.get("description"),
+    customerId: String(formData.get("customerId") ?? ""),
+    branchId: String(formData.get("branchId") ?? ""),
     departmentId: formData.get("departmentId") ?? "",
     issueType: formData.get("issueType") ?? "FOLLOW_UP",
     priority: formData.get("priority") ?? "MEDIUM",
@@ -97,6 +105,40 @@ export async function createIssueAction(
 
   const data = parsed.data;
 
+  const targetCustomer = await prisma.customer.findFirst({
+    where: {
+      id: data.customerId,
+      ...(user.role === Role.EMPLOYEE
+        ? buildEmployeeCustomerAccessWhere(user.id)
+        : {}),
+    },
+    select: { id: true, name: true, customerCode: true },
+  });
+
+  if (!targetCustomer) {
+    return {
+      error: "Selected customer is not valid or you are not authorized for this customer.",
+      fieldErrors: { customerId: ["Please select an authorized customer."] },
+    };
+  }
+
+  let verifiedBranchId: string | null = null;
+  let verifiedBranchName: string | null = null;
+  if (data.branchId) {
+    const branch = await prisma.customerBranch.findFirst({
+      where: { id: data.branchId, customerId: targetCustomer.id },
+      select: { id: true, name: true, branchCode: true },
+    });
+    if (!branch) {
+      return {
+        error: "Selected branch does not belong to the chosen customer.",
+        fieldErrors: { branchId: ["Please select a branch of the chosen customer."] },
+      };
+    }
+    verifiedBranchId = branch.id;
+    verifiedBranchName = `${branch.branchCode} · ${branch.name}`;
+  }
+
   const targetDept = await prisma.department.findFirst({
     where: { id: data.departmentId, isActive: true },
     select: { id: true, name: true },
@@ -109,25 +151,30 @@ export async function createIssueAction(
     };
   }
 
-  // Verify optional project authorization for employees
+  // Verify optional project authorization and customer scoping
   let verifiedProjectId: string | null = null;
   if (data.projectId) {
     const project = await prisma.project.findFirst({
       where: {
         id: data.projectId,
+        customerId: targetCustomer.id,
         ...(user.role === Role.EMPLOYEE
           ? { members: { some: { userId: user.id } } }
           : {}),
       },
-      select: { id: true },
+      select: { id: true, branchId: true, branch: { select: { name: true, branchCode: true } } },
     });
     if (!project) {
       return {
-        error: "You can only link projects you are authorized to access.",
+        error: "Selected project must belong to the chosen customer and be accessible to you.",
         fieldErrors: { projectId: ["Invalid project selection."] },
       };
     }
     verifiedProjectId = project.id;
+    if (!verifiedBranchId && project.branchId && project.branch) {
+      verifiedBranchId = project.branchId;
+      verifiedBranchName = `${project.branch.branchCode} · ${project.branch.name}`;
+    }
   }
 
   // Verify optional task authorization
@@ -201,6 +248,8 @@ export async function createIssueAction(
           priority: data.priority,
           status: initialStatus,
           notes: data.notes,
+          customerId: targetCustomer.id,
+          branchId: verifiedBranchId,
           departmentId: targetDept.id,
           projectId: verifiedProjectId,
           taskId: verifiedTaskId,
@@ -216,8 +265,8 @@ export async function createIssueAction(
           actorId: user.id,
           field: "created",
           action: assigneeLabel
-            ? `raised ticket ${ticketKey} routed to ${targetDept.name} and assigned to ${assigneeLabel}`
-            : `raised ticket ${ticketKey} routed to ${targetDept.name}`,
+            ? `raised ticket ${ticketKey} for ${targetCustomer.name} routed to ${targetDept.name} and assigned to ${assigneeLabel}`
+            : `raised ticket ${ticketKey} for ${targetCustomer.name} routed to ${targetDept.name}`,
           oldValue: null,
           newValue: `${initialStatus} (${targetDept.name})`,
         },
@@ -226,8 +275,10 @@ export async function createIssueAction(
       await tx.activity.create({
         data: {
           category: "Ticket created",
-          action: `raised ${ticketKey} ("${issue.title}") for ${targetDept.name}`,
+          action: `raised ${ticketKey} ("${issue.title}") for ${targetCustomer.name}${verifiedBranchName ? ` (${verifiedBranchName})` : ""}`,
           actorId: user.id,
+          customerId: targetCustomer.id,
+          branchId: verifiedBranchId,
           projectId: verifiedProjectId,
           taskId: verifiedTaskId,
           issueId: issue.id,
@@ -235,29 +286,26 @@ export async function createIssueAction(
       });
 
       const notifPriority = toNotificationPriority(data.priority);
-      const [adminIds, deptMembers] = await Promise.all([
-        getActiveAdminIds(tx),
-        tx.user.findMany({
-          where: {
-            role: Role.EMPLOYEE,
-            isActive: true,
-            deletedAt: null,
-            departmentId: targetDept.id,
-          },
-          select: { id: true },
-        }),
-      ]);
+      const raisedByLabel = user.name ?? user.email;
+      const branchLabel = verifiedBranchName ?? "Company-wide";
+      const allRecipients = await resolveIssueNotificationRecipients({
+        kind: "TICKET",
+        departmentId: targetDept.id,
+        projectId: verifiedProjectId,
+        assignedToId: verifiedAssignedToId,
+        db: tx,
+      });
 
-      const deptRecipientIds = Array.from(
-        new Set([...adminIds, ...deptMembers.map((m) => m.id)])
-      ).filter((id) => id !== verifiedAssignedToId);
+      const deptRecipientIds = allRecipients.filter(
+        (id) => id !== verifiedAssignedToId
+      );
 
       await notifyUsers({
         db: tx,
         recipientIds: deptRecipientIds,
         actorId: user.id,
-        title: `New ${data.priority === "CRITICAL" ? "CRITICAL " : ""}Ticket ${ticketKey} (${targetDept.name})`,
-        message: `${user.name ?? user.email} raised "${issue.title}" for ${targetDept.name}.`,
+        title: `New ${data.priority === "CRITICAL" ? "CRITICAL " : ""}Ticket ${ticketKey} (${targetCustomer.name})`,
+        message: `Customer: ${targetCustomer.name} | Branch: ${branchLabel} | Priority: ${data.priority} | Raised by: ${raisedByLabel} — "${issue.title}" (${targetDept.name}).`,
         type: NotificationType.ISSUE_REPORTED,
         priority: notifPriority,
         projectId: verifiedProjectId,
@@ -271,8 +319,8 @@ export async function createIssueAction(
           db: tx,
           recipientIds: [verifiedAssignedToId],
           actorId: user.id,
-          title: `Ticket Assigned: ${ticketKey}`,
-          message: `${user.name ?? user.email} assigned you ticket "${issue.title}" (${targetDept.name}).`,
+          title: `Ticket Assigned: ${ticketKey} (${targetCustomer.name})`,
+          message: `Customer: ${targetCustomer.name} | Branch: ${branchLabel} | Priority: ${data.priority} | Raised by: ${raisedByLabel} — Assigned "${issue.title}" (${targetDept.name}).`,
           type: NotificationType.ISSUE_ASSIGNED,
           priority: notifPriority,
           projectId: verifiedProjectId,
@@ -1089,4 +1137,39 @@ export async function addIssueNoteAction(
 
   revalidateIssuePaths(issue.id);
   return { success: true, message: "Comment posted." };
+}
+
+/**
+ * Updates workspace-level Ticket & Bug notification recipient rules (ADMIN only).
+ */
+export async function updateIssueNotificationRulesAction(input: {
+  ticketNotifyAdmins: boolean;
+  ticketNotifyDepartment: boolean;
+  ticketNotifyProjectMembers: boolean;
+  bugNotifyAdmins: boolean;
+  bugNotifyProjectMembers: boolean;
+  bugNotifyDepartment: boolean;
+}): Promise<{ success: boolean; error?: string }> {
+  const admin = await requireRole(Role.ADMIN);
+
+  const parsed = updateIssueNotificationRulesSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "Invalid notification rule settings." };
+  }
+
+  await prisma.workspaceSettings.upsert({
+    where: { id: "default" },
+    create: {
+      id: "default",
+      ...parsed.data,
+      updatedById: admin.id,
+    },
+    update: {
+      ...parsed.data,
+      updatedById: admin.id,
+    },
+  });
+
+  revalidatePath("/admin/settings");
+  return { success: true };
 }

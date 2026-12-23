@@ -45,6 +45,8 @@ function buildFilterQuery(params: {
   to: string;
   employeeId: string;
   projectId: string;
+  customerId: string;
+  branchId: string;
 }): string {
   const qs = new URLSearchParams();
   qs.set("range", params.range);
@@ -57,6 +59,12 @@ function buildFilterQuery(params: {
   }
   if (params.projectId) {
     qs.set("projectId", params.projectId);
+  }
+  if (params.customerId) {
+    qs.set("customerId", params.customerId);
+  }
+  if (params.branchId) {
+    qs.set("branchId", params.branchId);
   }
   return qs.toString();
 }
@@ -89,9 +97,15 @@ export function AdminReportsClient({ data }: AdminReportsClientProps) {
   const [to, setTo] = useState(data.range.to);
   const [employeeId, setEmployeeId] = useState(data.filters.employeeId ?? "");
   const [projectId, setProjectId] = useState(data.filters.projectId ?? "");
+  const [customerId, setCustomerId] = useState(data.filters.customerId ?? "");
+  const [branchId, setBranchId] = useState(data.filters.branchId ?? "");
   const [activeDetailModal, setActiveDetailModal] = useState<
     "projects" | "workload" | null
   >(null);
+
+  const visibleBranches = (data.filterOptions.branches ?? []).filter(
+    (b) => !customerId || b.customerId === customerId
+  );
 
   useEffect(() => {
     if (!activeDetailModal) return;
@@ -110,6 +124,8 @@ export function AdminReportsClient({ data }: AdminReportsClientProps) {
     to?: string;
     employeeId?: string;
     projectId?: string;
+    customerId?: string;
+    branchId?: string;
   }) {
     const resolvedRange = next.range ?? range;
     const resolvedFrom = next.from ?? from;
@@ -118,6 +134,10 @@ export function AdminReportsClient({ data }: AdminReportsClientProps) {
       next.employeeId !== undefined ? next.employeeId : employeeId;
     const resolvedProject =
       next.projectId !== undefined ? next.projectId : projectId;
+    const resolvedCustomer =
+      next.customerId !== undefined ? next.customerId : customerId;
+    const resolvedBranch =
+      next.branchId !== undefined ? next.branchId : branchId;
 
     const queryString = buildFilterQuery({
       range: resolvedRange,
@@ -125,6 +145,8 @@ export function AdminReportsClient({ data }: AdminReportsClientProps) {
       to: resolvedTo,
       employeeId: resolvedEmployee,
       projectId: resolvedProject,
+      customerId: resolvedCustomer,
+      branchId: resolvedBranch,
     });
     router.push(`/admin/reports?${queryString}`);
   }
@@ -145,6 +167,8 @@ export function AdminReportsClient({ data }: AdminReportsClientProps) {
     setRange("30d");
     setEmployeeId("");
     setProjectId("");
+    setCustomerId("");
+    setBranchId("");
     router.push("/admin/reports");
   }
 
@@ -154,6 +178,8 @@ export function AdminReportsClient({ data }: AdminReportsClientProps) {
     to: data.range.to,
     employeeId: data.filters.employeeId ?? "",
     projectId: data.filters.projectId ?? "",
+    customerId: data.filters.customerId ?? "",
+    branchId: data.filters.branchId ?? "",
   });
 
   const summaryCards = [
@@ -320,7 +346,64 @@ export function AdminReportsClient({ data }: AdminReportsClientProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:items-end">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+            {(data.filterOptions.customers?.length ?? 0) > 0 && (
+              <div>
+                <label
+                  htmlFor="report-customer-filter"
+                  className="mb-1 block text-xs font-semibold text-muted-foreground"
+                >
+                  Customer
+                </label>
+                <select
+                  id="report-customer-filter"
+                  value={customerId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomerId(val);
+                    setBranchId("");
+                    navigateWithFilters({ customerId: val, branchId: "" });
+                  }}
+                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs text-foreground focus:border-accent focus:outline-none sm:w-44"
+                >
+                  <option value="">All Customers</option>
+                  {data.filterOptions.customers?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {visibleBranches.length > 0 && (
+              <div>
+                <label
+                  htmlFor="report-branch-filter"
+                  className="mb-1 block text-xs font-semibold text-muted-foreground"
+                >
+                  Branch
+                </label>
+                <select
+                  id="report-branch-filter"
+                  value={branchId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setBranchId(val);
+                    navigateWithFilters({ branchId: val });
+                  }}
+                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs text-foreground focus:border-accent focus:outline-none sm:w-44"
+                >
+                  <option value="">All Branches</option>
+                  {visibleBranches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label
                 htmlFor="report-employee-filter"

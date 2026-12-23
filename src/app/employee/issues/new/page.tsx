@@ -15,7 +15,12 @@ export const metadata: Metadata = {
 async function EmployeeNewIssueContent({
   searchParamsPromise,
 }: {
-  searchParamsPromise: Promise<{ view?: string; projectId?: string }>;
+  searchParamsPromise: Promise<{
+    view?: string;
+    customerId?: string;
+    branchId?: string;
+    projectId?: string;
+  }>;
 }) {
   const employee = await requireRole(Role.EMPLOYEE);
   const params = await searchParamsPromise;
@@ -31,8 +36,11 @@ async function EmployeeNewIssueContent({
         <BugSubmissionForm
           role={employee.role}
           reporterLabel={employee.name ?? employee.email}
+          customers={bugOptions.customers}
           projects={bugOptions.projects}
           storageStatus={storageStatus}
+          defaultCustomerId={params.customerId ?? ""}
+          defaultBranchId={params.branchId ?? ""}
           defaultProjectId={params.projectId ?? ""}
         />
       </div>
@@ -51,6 +59,9 @@ async function EmployeeNewIssueContent({
         reporterLabel={employee.name ?? employee.email}
         options={options}
         storageStatus={storageStatus}
+        defaultCustomerId={params.customerId ?? ""}
+        defaultBranchId={params.branchId ?? ""}
+        defaultProjectId={params.projectId ?? ""}
       />
     </div>
   );
@@ -59,7 +70,12 @@ async function EmployeeNewIssueContent({
 export default function EmployeeNewIssuePage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; projectId?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    customerId?: string;
+    branchId?: string;
+    projectId?: string;
+  }>;
 }) {
   return (
     <Suspense

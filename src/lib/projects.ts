@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  CustomerStatus,
   Prisma,
   ProjectStatus,
   Role,
@@ -31,6 +32,29 @@ export interface ProjectMemberInfo {
   assignedAt: Date;
 }
 
+export interface ProjectCustomerInfo {
+  id: string;
+  customerCode: string;
+  name: string;
+  contactPerson: string | null;
+  email: string;
+  phone: string | null;
+  industry: string | null;
+  status: CustomerStatus;
+}
+
+export interface ProjectBranchInfo {
+  id: string;
+  branchCode: string;
+  name: string;
+  city: string | null;
+  story: string | null;
+  parentBranch: {
+    id: string;
+    name: string;
+  } | null;
+}
+
 export interface ProjectSummary {
   id: string;
   name: string;
@@ -41,6 +65,8 @@ export interface ProjectSummary {
   deadline: Date | null;
   archivedAt: Date | null;
   createdAt: Date;
+  customer: ProjectCustomerInfo | null;
+  branch: ProjectBranchInfo | null;
   createdBy: {
     id: string;
     name: string | null;
@@ -145,6 +171,8 @@ export async function getProjectStatsSummary(): Promise<ProjectStatsSummary> {
 export async function listProjects(query: {
   q?: string;
   status?: ProjectStatusFilter;
+  customerId?: string;
+  branchId?: string;
   sort?: ProjectSortOption;
   page?: number;
   pageSize?: number;
@@ -152,6 +180,8 @@ export async function listProjects(query: {
 }): Promise<ProjectListResult> {
   const q = query.q?.trim() ?? "";
   const status = query.status ?? "all";
+  const customerId = query.customerId?.trim() ?? "";
+  const branchId = query.branchId?.trim() ?? "";
   const sort = query.sort ?? "newest";
   const pageSize = Math.min(Math.max(query.pageSize ?? 10, 1), 50);
   const requestedPage = Math.max(query.page ?? 1, 1);
@@ -161,11 +191,18 @@ export async function listProjects(query: {
       ? { members: { some: { userId: query.viewer.id } } }
       : {}),
     ...(status !== "all" ? { status } : {}),
+    ...(customerId && customerId !== "all" ? { customerId } : {}),
+    ...(branchId && branchId !== "all" ? { branchId } : {}),
     ...(q
       ? {
           OR: [
             { name: { contains: q, mode: "insensitive" } },
             { description: { contains: q, mode: "insensitive" } },
+            { customer: { name: { contains: q, mode: "insensitive" } } },
+            { customer: { customerCode: { contains: q, mode: "insensitive" } } },
+            { branch: { name: { contains: q, mode: "insensitive" } } },
+            { branch: { branchCode: { contains: q, mode: "insensitive" } } },
+            { branch: { city: { contains: q, mode: "insensitive" } } },
           ],
         }
       : {}),
@@ -194,6 +231,30 @@ export async function listProjects(query: {
     skip: (currentPage - 1) * pageSize,
     take: pageSize,
     include: {
+      customer: {
+        select: {
+          id: true,
+          customerCode: true,
+          name: true,
+          contactPerson: true,
+          email: true,
+          phone: true,
+          industry: true,
+          status: true,
+        },
+      },
+      branch: {
+        select: {
+          id: true,
+          branchCode: true,
+          name: true,
+          city: true,
+          story: true,
+          parentBranch: {
+            select: { id: true, name: true },
+          },
+        },
+      },
       createdBy: {
         select: { id: true, name: true, email: true },
       },
@@ -233,6 +294,8 @@ export async function listProjects(query: {
       deadline: row.deadline,
       archivedAt: row.archivedAt,
       createdAt: row.createdAt,
+      customer: row.customer,
+      branch: row.branch,
       createdBy: row.createdBy,
       members: row.members.map((m) => ({
         id: m.user.id,
@@ -272,6 +335,30 @@ export async function getProjectById(
         : {}),
     },
     include: {
+      customer: {
+        select: {
+          id: true,
+          customerCode: true,
+          name: true,
+          contactPerson: true,
+          email: true,
+          phone: true,
+          industry: true,
+          status: true,
+        },
+      },
+      branch: {
+        select: {
+          id: true,
+          branchCode: true,
+          name: true,
+          city: true,
+          story: true,
+          parentBranch: {
+            select: { id: true, name: true },
+          },
+        },
+      },
       createdBy: {
         select: { id: true, name: true, email: true },
       },
@@ -355,6 +442,8 @@ export async function getProjectById(
       archivedAt: row.archivedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      customer: row.customer,
+      branch: row.branch,
       createdBy: row.createdBy,
       members: row.members.map((m) => ({
         id: m.user.id,

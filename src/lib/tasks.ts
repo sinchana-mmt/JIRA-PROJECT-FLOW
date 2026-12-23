@@ -46,7 +46,18 @@ export interface TaskSummaryItem {
   project: {
     id: string;
     name: string;
+    customer: {
+      id: string;
+      customerCode: string;
+      name: string;
+    } | null;
   };
+  branch: {
+    id: string;
+    branchCode: string;
+    name: string;
+    city: string | null;
+  } | null;
   assignee: {
     id: string;
     name: string | null;
@@ -76,6 +87,16 @@ export interface TaskFormProjectOption {
   id: string;
   name: string;
   status: ProjectStatus;
+  customerId: string | null;
+  customerName: string | null;
+  branchId: string | null;
+  customerBranches: Array<{
+    id: string;
+    branchCode: string;
+    name: string;
+    parentBranchId: string | null;
+    city: string | null;
+  }>;
   members: Array<{
     id: string;
     name: string | null;
@@ -128,6 +149,9 @@ export interface TaskDetailResult {
       id: string;
       name: string;
       status: ProjectStatus;
+      customerId: string | null;
+      customerCode: string | null;
+      customerName: string | null;
       members: Array<{
         id: string;
         name: string | null;
@@ -135,6 +159,17 @@ export interface TaskDetailResult {
         image: string | null;
       }>;
     };
+    branch: {
+      id: string;
+      branchCode: string;
+      name: string;
+      city: string | null;
+      story: string | null;
+      parentBranch: {
+        id: string;
+        name: string;
+      } | null;
+    } | null;
     assignee: {
       id: string;
       name: string | null;
@@ -241,6 +276,8 @@ export async function getTaskStatsSummary(): Promise<TaskStatsSummary> {
  */
 export async function listTasks(query: {
   q?: string;
+  customerId?: string;
+  branchId?: string;
   projectId?: string;
   assigneeId?: string;
   priority?: TaskPriorityFilter;
@@ -252,6 +289,8 @@ export async function listTasks(query: {
   viewer: TaskViewer;
 }): Promise<TaskListResult> {
   const q = query.q?.trim() ?? "";
+  const customerId = query.customerId?.trim() ?? "";
+  const branchId = query.branchId?.trim() ?? "";
   const projectId = query.projectId?.trim() ?? "";
   const assigneeId = query.assigneeId?.trim() ?? "";
   const priority = query.priority ?? "all";
@@ -291,6 +330,12 @@ export async function listTasks(query: {
           ],
         }
       : {}),
+    ...(customerId && customerId !== "all"
+      ? { project: { customerId } }
+      : {}),
+    ...(branchId && branchId !== "all"
+      ? { OR: [{ branchId }, { project: { branchId } }] }
+      : {}),
     ...(projectId && projectId !== "all" ? { projectId } : {}),
     ...(assigneeId === "unassigned"
       ? { assigneeId: null }
@@ -306,6 +351,9 @@ export async function listTasks(query: {
             { issueKey: { contains: q, mode: "insensitive" } },
             { title: { contains: q, mode: "insensitive" } },
             { description: { contains: q, mode: "insensitive" } },
+            { project: { name: { contains: q, mode: "insensitive" } } },
+            { project: { customer: { name: { contains: q, mode: "insensitive" } } } },
+            { branch: { name: { contains: q, mode: "insensitive" } } },
           ],
         }
       : {}),
@@ -348,7 +396,19 @@ export async function listTasks(query: {
         select: { status: true },
       },
       project: {
-        select: { id: true, name: true },
+        select: {
+          id: true,
+          name: true,
+          customer: {
+            select: { id: true, customerCode: true, name: true },
+          },
+          branch: {
+            select: { id: true, branchCode: true, name: true, city: true },
+          },
+        },
+      },
+      branch: {
+        select: { id: true, branchCode: true, name: true, city: true },
       },
       assignee: {
         select: { id: true, name: true, email: true, image: true },
@@ -370,7 +430,12 @@ export async function listTasks(query: {
       dueDate: row.dueDate,
       subtasksTotal: row.subtasks.length,
       subtasksDone: row.subtasks.filter((s) => s.status === TaskStatus.DONE).length,
-      project: row.project,
+      project: {
+        id: row.project.id,
+        name: row.project.name,
+        customer: row.project.customer,
+      },
+      branch: row.branch ?? row.project.branch ?? null,
       assignee: row.assignee,
     })),
     totalCount,
@@ -405,6 +470,9 @@ export async function getTaskById(
           id: true,
           name: true,
           status: true,
+          customer: {
+            select: { id: true, customerCode: true, name: true },
+          },
           members: {
             orderBy: { assignedAt: "asc" },
             include: {
@@ -428,6 +496,16 @@ export async function getTaskById(
       },
       parentTask: {
         select: { id: true, issueKey: true, title: true },
+      },
+      branch: {
+        select: {
+          id: true,
+          branchCode: true,
+          name: true,
+          city: true,
+          story: true,
+          parentBranch: { select: { id: true, name: true } },
+        },
       },
       subtasks: {
         orderBy: { createdAt: "asc" },
@@ -508,8 +586,12 @@ export async function getTaskById(
         id: row.project.id,
         name: row.project.name,
         status: row.project.status,
+        customerId: row.project.customer?.id ?? null,
+        customerCode: row.project.customer?.customerCode ?? null,
+        customerName: row.project.customer?.name ?? null,
         members: row.project.members.map((m) => m.user),
       },
+      branch: row.branch,
       assignee: row.assignee,
       createdBy: row.createdBy,
     },
@@ -550,6 +632,23 @@ export async function getTaskFormOptions(): Promise<{
         id: true,
         name: true,
         status: true,
+        customerId: true,
+        branchId: true,
+        customer: {
+          select: {
+            name: true,
+            branches: {
+              orderBy: [{ parentBranchId: "asc" }, { name: "asc" }],
+              select: {
+                id: true,
+                branchCode: true,
+                name: true,
+                parentBranchId: true,
+                city: true,
+              },
+            },
+          },
+        },
         members: {
           orderBy: { assignedAt: "asc" },
           include: {
@@ -577,6 +676,10 @@ export async function getTaskFormOptions(): Promise<{
       id: p.id,
       name: p.name,
       status: p.status,
+      customerId: p.customerId,
+      customerName: p.customer?.name ?? null,
+      branchId: p.branchId,
+      customerBranches: p.customer?.branches ?? [],
       members: p.members.map((m) => m.user),
     })),
     employees,

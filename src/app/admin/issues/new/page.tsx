@@ -15,7 +15,12 @@ export const metadata: Metadata = {
 async function AdminNewIssueContent({
   searchParamsPromise,
 }: {
-  searchParamsPromise: Promise<{ view?: string; projectId?: string }>;
+  searchParamsPromise: Promise<{
+    view?: string;
+    customerId?: string;
+    branchId?: string;
+    projectId?: string;
+  }>;
 }) {
   const admin = await requireRole(Role.ADMIN);
   const params = await searchParamsPromise;
@@ -28,8 +33,11 @@ async function AdminNewIssueContent({
         <BugSubmissionForm
           role={admin.role}
           reporterLabel={admin.name ?? admin.email}
+          customers={bugOptions.customers}
           projects={bugOptions.projects}
           storageStatus={storageStatus}
+          defaultCustomerId={params.customerId ?? ""}
+          defaultBranchId={params.branchId ?? ""}
           defaultProjectId={params.projectId ?? ""}
         />
       </div>
@@ -44,6 +52,9 @@ async function AdminNewIssueContent({
         reporterLabel={admin.name ?? admin.email}
         options={options}
         storageStatus={storageStatus}
+        defaultCustomerId={params.customerId ?? ""}
+        defaultBranchId={params.branchId ?? ""}
+        defaultProjectId={params.projectId ?? ""}
       />
     </div>
   );
@@ -52,7 +63,12 @@ async function AdminNewIssueContent({
 export default function AdminNewIssuePage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; projectId?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    customerId?: string;
+    branchId?: string;
+    projectId?: string;
+  }>;
 }) {
   return (
     <Suspense

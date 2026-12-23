@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Role } from "@prisma/client";
-import { ArrowLeft, Calendar, Users, ListChecks } from "lucide-react";
+import { ArrowLeft, Building2, Calendar, GitBranch, Users, ListChecks } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { getProjectById } from "@/lib/projects";
 import { ProjectStatusBadge } from "@/components/admin/projects/ProjectStatusBadge";
@@ -73,6 +73,24 @@ async function EmployeeProjectDetailContent({
               {project.description ?? "No description provided."}
             </p>
             <div className="mt-4 flex flex-wrap gap-5 text-xs text-muted-foreground">
+              {project.customer && (
+                <Link
+                  href={`/employee/customers/${project.customer.id}`}
+                  className="inline-flex items-center gap-1.5 font-medium text-foreground/85 hover:text-accent"
+                >
+                  <Building2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                  Customer: {project.customer.name}
+                </Link>
+              )}
+              {project.customer && project.branch && (
+                <Link
+                  href={`/employee/customers/${project.customer.id}/branches/${project.branch.id}`}
+                  className="inline-flex items-center gap-1.5 font-medium text-foreground/85 hover:text-accent"
+                >
+                  <GitBranch className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                  Branch: {project.branch.branchCode} · {project.branch.name}
+                </Link>
+              )}
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-muted-foreground/80" aria-hidden="true" />
                 Deadline: {formatDate(project.deadline)}

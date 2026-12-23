@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { Role } from "@prisma/client";
 import {
   ArrowLeft,
+  Building2,
+  GitBranch,
   Pencil,
   Calendar,
   User,
@@ -14,11 +16,13 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
+import { getCustomerSelectOptions } from "@/lib/customers";
 import { getAssignableEmployees, getProjectById } from "@/lib/projects";
 import { isProjectOverdue } from "@/lib/project-progress";
 import { ProjectStatusBadge } from "@/components/admin/projects/ProjectStatusBadge";
 import { ProjectMembersPanel } from "@/components/admin/projects/ProjectMembersPanel";
 import { ProjectControlsPanel } from "@/components/admin/projects/ProjectControlsPanel";
+import { AssignProjectCustomerBox } from "@/components/admin/projects/AssignProjectCustomerBox";
 import { AdminProjectCollaborationBar } from "@/components/admin/projects/AdminProjectCollaborationBar";
 import { getThreadedComments } from "@/lib/collaboration";
 
@@ -50,11 +54,13 @@ async function ProjectDetailContent({
   const admin = await requireRole(Role.ADMIN);
   const { id } = await paramsPromise;
 
-  const [detail, assignableEmployees, threadedComments] = await Promise.all([
-    getProjectById(id, { id: admin.id, role: admin.role }),
-    getAssignableEmployees(),
-    getThreadedComments("project", id),
-  ]);
+  const [detail, assignableEmployees, assignableCustomers, threadedComments] =
+    await Promise.all([
+      getProjectById(id, { id: admin.id, role: admin.role }),
+      getAssignableEmployees(),
+      getCustomerSelectOptions(),
+      getThreadedComments("project", id),
+    ]);
 
   if (!detail) {
     notFound();
@@ -123,6 +129,73 @@ async function ProjectDetailContent({
                 Deadline: {formatDate(project.deadline)}
               </span>
             </div>
+
+            {project.customer ? (
+              <div className="mt-4 space-y-2 rounded-xl border border-border bg-background/70 px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Building2
+                      className="h-4 w-4 text-accent"
+                      aria-hidden="true"
+                    />
+                    <span className="font-semibold text-muted-foreground">
+                      Customer:
+                    </span>
+                    <span className="rounded border border-accent/45 bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                      {project.customer.customerCode}
+                    </span>
+                    <Link
+                      href={`/admin/customers/${project.customer.id}`}
+                      className="font-bold text-foreground hover:text-accent hover:underline"
+                    >
+                      {project.customer.name}
+                    </Link>
+                    <span className="text-muted-foreground">
+                      · {project.customer.email}
+                    </span>
+                    {project.branch && (
+                      <Link
+                        href={`/admin/customers/${project.customer.id}/branches/${project.branch.id}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-white px-2 py-0.5 text-[11px] font-semibold text-foreground hover:border-accent hover:text-accent"
+                      >
+                        <GitBranch
+                          className="h-3 w-3 text-accent"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {project.branch.branchCode} ·{" "}
+                          {project.branch.parentBranch
+                            ? `${project.branch.parentBranch.name} → ${project.branch.name}`
+                            : project.branch.name}
+                          {project.branch.city
+                            ? ` (${project.branch.city})`
+                            : ""}
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                  <Link
+                    href={`/admin/customers/${project.customer.id}`}
+                    className="font-semibold text-accent hover:underline"
+                  >
+                    View Customer
+                  </Link>
+                </div>
+                {project.branch?.story && (
+                  <p className="border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      Branch Story:
+                    </span>{" "}
+                    {project.branch.story}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <AssignProjectCustomerBox
+                projectId={project.id}
+                customers={assignableCustomers}
+              />
+            )}
           </div>
         </div>
       </section>
@@ -250,6 +323,9 @@ async function ProjectDetailContent({
                     </td>
                     <td className="px-3 py-3 font-semibold text-foreground">
                       <Link href={`/admin/tasks/${task.id}`} className="hover:text-accent">
+                        <span className="mr-1.5 font-mono text-[10px] text-muted-foreground">
+                          {task.issueKey}
+                        </span>
                         {task.title}
                       </Link>
                     </td>
@@ -262,8 +338,16 @@ async function ProjectDetailContent({
                     <td className="px-3 py-3 font-mono text-foreground">
                       {task.status}
                     </td>
-                    <td className="py-3 pl-3 text-muted-foreground">
-                      {formatDate(task.dueDate)}
+                    <td className="py-3 pl-3">
+                      <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                        <span>{formatDate(task.dueDate)}</span>
+                        <Link
+                          href={`/admin/tasks/${task.id}`}
+                          className="rounded border border-border bg-background px-2 py-0.5 text-[10px] font-semibold text-foreground hover:border-accent hover:text-accent"
+                        >
+                          Manage / Subtasks
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -9,8 +9,10 @@ import {
   Eye,
   CheckCircle2,
   AlertTriangle,
+  FolderKanban,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
+import { getCustomerSelectOptions } from "@/lib/customers";
 import {
   getTaskFormOptions,
   getTaskStatsSummary,
@@ -25,11 +27,13 @@ import { TaskDirectoryClient } from "@/components/admin/tasks/TaskDirectoryClien
 export const metadata: Metadata = {
   title: "Tasks — Admin | ProjectFlow",
   description:
-    "Create, assign, filter, and track tasks across all projects.",
+    "View, filter, and track tasks created inside Projects across Customers and Branches.",
 };
 
 interface TasksSearchParams {
   q?: string;
+  customerId?: string;
+  branchId?: string;
   projectId?: string;
   assigneeId?: string;
   priority?: string;
@@ -89,6 +93,8 @@ async function TasksDirectoryContent({
   const params = await searchParamsPromise;
 
   const q = params.q?.trim() ?? "";
+  const customerId = params.customerId?.trim() || "all";
+  const branchId = params.branchId?.trim() || "all";
   const projectId = params.projectId?.trim() || "all";
   const assigneeId = params.assigneeId?.trim() || "all";
   const priority = parsePriority(params.priority);
@@ -98,11 +104,14 @@ async function TasksDirectoryContent({
   const parsedPage = Number.parseInt(params.page ?? "1", 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
-  const [stats, options, directory] = await Promise.all([
+  const [stats, options, customers, directory] = await Promise.all([
     getTaskStatsSummary(),
     getTaskFormOptions(),
+    getCustomerSelectOptions(),
     listTasks({
       q,
+      customerId,
+      branchId,
       projectId,
       assigneeId,
       priority,
@@ -123,18 +132,27 @@ async function TasksDirectoryContent({
             Task Management
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Assign tasks to project members, manage priorities and deadlines,
-            and review work submissions.
+            Tasks are created inside Projects. Open any Project to add tasks and
+            subtasks, or filter across Customers, Branches, and Assignees below.
           </p>
         </div>
 
-        <Link
-          href="/admin/tasks/new"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/10 transition-all hover:-translate-y-0.5 hover:opacity-95"
-        >
-          <PlusSquare className="h-4 w-4" aria-hidden="true" />
-          Create Task
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/admin/projects"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/10 transition-all hover:-translate-y-0.5 hover:opacity-95"
+          >
+            <FolderKanban className="h-4 w-4" aria-hidden="true" />
+            Open Projects
+          </Link>
+          <Link
+            href="/admin/tasks/new"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-white px-3.5 py-2.5 text-xs font-semibold text-foreground/85 hover:bg-background"
+          >
+            <PlusSquare className="h-4 w-4 text-accent" aria-hidden="true" />
+            Quick Task
+          </Link>
+        </div>
       </div>
 
       {/* KPI Strip */}
@@ -205,9 +223,17 @@ async function TasksDirectoryContent({
         totalCount={directory.totalCount}
         totalPages={directory.totalPages}
         currentPage={directory.currentPage}
-        projects={options.projects.map((p) => ({ id: p.id, name: p.name }))}
+        customers={customers}
+        projects={options.projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          customerId: p.customerId,
+          branchId: p.branchId,
+        }))}
         employees={options.employees}
         initialQuery={q}
+        initialCustomerId={customerId}
+        initialBranchId={branchId}
         initialProjectId={projectId}
         initialAssigneeId={assigneeId}
         initialPriority={priority}

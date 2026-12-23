@@ -9,8 +9,17 @@ const globalForPrisma = globalThis as unknown as {
  * Shared PrismaClient singleton to prevent exhausting connection pools during
  * Next.js hot reloads in development.
  */
+const existingClient = globalForPrisma.prisma;
+const hasCurrentDelegates = Boolean(
+  existingClient &&
+    "customer" in existingClient &&
+    typeof existingClient.customer?.count === "function" &&
+    "customerBranch" in existingClient &&
+    typeof existingClient.customerBranch?.count === "function"
+);
+
 export const prisma =
-  globalForPrisma.prisma ??
+  (hasCurrentDelegates ? existingClient : undefined) ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });

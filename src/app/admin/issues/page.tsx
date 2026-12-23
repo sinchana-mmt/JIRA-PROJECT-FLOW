@@ -45,6 +45,8 @@ interface IssueSearchParams {
   priority?: string;
   status?: string;
   departmentId?: string;
+  customerId?: string;
+  branchId?: string;
   projectId?: string;
   assignedToId?: string;
   overdue?: string;
@@ -81,6 +83,8 @@ async function AdminIssuesContent({
 
   const activeView = params.view === "bugs" ? "bugs" : "tickets";
   const q = params.q?.trim() ?? "";
+  const customerId = params.customerId?.trim() || "all";
+  const branchId = params.branchId?.trim() || "all";
   const projectId = params.projectId?.trim() || "all";
   const parsedPage = Number.parseInt(params.page ?? "1", 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -150,6 +154,8 @@ async function AdminIssuesContent({
       listBugs({
         viewer,
         q,
+        customerId,
+        branchId,
         projectId,
         priority: bugPriority,
         status: bugStatus,
@@ -230,11 +236,16 @@ async function AdminIssuesContent({
           totalCount={bugDirectory.totalCount}
           totalPages={bugDirectory.totalPages}
           currentPage={bugDirectory.currentPage}
+          customers={bugFormOptions.customers}
           projects={bugFormOptions.projects.map((p) => ({
             id: p.id,
             name: p.name,
+            customerId: p.customerId,
+            branchId: p.branchId,
           }))}
           initialQuery={q}
+          initialCustomerId={customerId}
+          initialBranchId={branchId}
           initialProjectId={projectId}
           initialPriority={bugPriority}
           initialStatus={bugStatus}
@@ -268,6 +279,8 @@ async function AdminIssuesContent({
       priority,
       status,
       departmentId,
+      customerId,
+      branchId,
       projectId,
       assignedToId,
       overdueOnly,
@@ -350,6 +363,7 @@ async function AdminIssuesContent({
         totalPages={directory.totalPages}
         currentPage={directory.currentPage}
         departments={formOptions.departments}
+        customers={formOptions.customers}
         projects={formOptions.projects}
         employees={formOptions.employees}
         initialQuery={q}
@@ -357,6 +371,8 @@ async function AdminIssuesContent({
         initialPriority={priority}
         initialStatus={status}
         initialDepartmentId={departmentId}
+        initialCustomerId={customerId}
+        initialBranchId={branchId}
         initialProjectId={projectId}
         initialAssignedToId={assignedToId}
         initialOverdueOnly={overdueOnly}
