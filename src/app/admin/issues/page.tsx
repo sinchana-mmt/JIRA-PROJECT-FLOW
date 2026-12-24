@@ -13,6 +13,7 @@ import {
   Ticket,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
+import { getExternalSystemPublicStatus } from "@/lib/env";
 import {
   getIssueFormOptions,
   getIssueStatsSummary,
@@ -31,6 +32,7 @@ import {
 import { BUG_STATUS_VALUES } from "@/lib/validations/bug";
 import { IssueDirectoryClient } from "@/components/issues/IssueDirectoryClient";
 import { BugDirectoryClient } from "@/components/issues/BugDirectoryClient";
+import { ExternalIssueSystemCard } from "@/components/issues/ExternalIssueSystemCard";
 
 export const metadata: Metadata = {
   title: "Issues & Follow-ups — Admin | ProjectFlow",
@@ -89,6 +91,7 @@ async function AdminIssuesContent({
   const parsedPage = Number.parseInt(params.page ?? "1", 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const viewer = { id: admin.id, role: admin.role };
+  const externalStatus = getExternalSystemPublicStatus();
 
   const viewSwitcher = (
     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -168,6 +171,8 @@ async function AdminIssuesContent({
     return (
       <div className="space-y-6">
         {viewSwitcher}
+
+        <ExternalIssueSystemCard role={admin.role} status={externalStatus} />
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <div className="flex items-center justify-between rounded-2xl border border-border bg-white p-4 shadow-xs">
@@ -293,6 +298,8 @@ async function AdminIssuesContent({
   return (
     <div className="space-y-6">
       {viewSwitcher}
+
+      <ExternalIssueSystemCard role={admin.role} status={externalStatus} />
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
