@@ -11,6 +11,7 @@ import type { HeaderNotificationsData } from "@/lib/notifications-types";
 interface EmployeeShellProps {
   user: EmployeeUserSummary;
   notifications: HeaderNotificationsData;
+  issueFlowUrl: string;
   children: ReactNode;
 }
 
@@ -21,6 +22,7 @@ interface EmployeeShellProps {
 export function EmployeeShell({
   user,
   notifications,
+  issueFlowUrl,
   children,
 }: EmployeeShellProps) {
   const [collapsed, setCollapsed] = useState(false);
@@ -33,6 +35,7 @@ export function EmployeeShell({
         onToggleCollapse={() => setCollapsed((prev) => !prev)}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        issueFlowUrl={issueFlowUrl}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">

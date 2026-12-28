@@ -1,12 +1,14 @@
 import { Suspense, type ReactNode } from "react";
 import { Role } from "@prisma/client";
 import { requireRole } from "@/lib/auth";
+import { getIssueFlowUrl } from "@/lib/env";
 import { getHeaderNotifications } from "@/lib/notifications";
 import { EmployeeShell } from "@/components/employee/EmployeeShell";
 
 async function EmployeeLayoutGuard({ children }: { children: ReactNode }) {
   const employee = await requireRole(Role.EMPLOYEE);
   const notifications = await getHeaderNotifications(employee.id);
+  const issueFlowUrl = getIssueFlowUrl();
 
   return (
     <EmployeeShell
@@ -18,6 +20,7 @@ async function EmployeeLayoutGuard({ children }: { children: ReactNode }) {
         role: employee.role,
       }}
       notifications={notifications}
+      issueFlowUrl={issueFlowUrl}
     >
       {children}
     </EmployeeShell>

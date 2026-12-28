@@ -14,7 +14,6 @@ import {
   Ticket,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
-import { getExternalSystemPublicStatus } from "@/lib/env";
 import {
   getIssueFormOptions,
   getIssueStatsSummary,
@@ -34,7 +33,6 @@ import {
 import { BUG_STATUS_VALUES } from "@/lib/validations/bug";
 import { IssueDirectoryClient } from "@/components/issues/IssueDirectoryClient";
 import { BugDirectoryClient } from "@/components/issues/BugDirectoryClient";
-import { ExternalIssueSystemCard } from "@/components/issues/ExternalIssueSystemCard";
 
 export const metadata: Metadata = {
   title: "Issues & Follow-ups — Employee | ProjectFlow",
@@ -96,7 +94,6 @@ async function EmployeeIssuesContent({
     role: employee.role,
     departmentId: employee.departmentId,
   };
-  const externalStatus = getExternalSystemPublicStatus();
 
   const viewHeader = (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -185,8 +182,6 @@ async function EmployeeIssuesContent({
     return (
       <div className="space-y-6">
         {viewHeader}
-
-        <ExternalIssueSystemCard role={employee.role} status={externalStatus} />
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <div className="flex items-center justify-between rounded-2xl border border-border bg-white p-4 shadow-xs">
@@ -311,8 +306,6 @@ async function EmployeeIssuesContent({
   return (
     <div className="space-y-6">
       {viewHeader}
-
-      <ExternalIssueSystemCard role={employee.role} status={externalStatus} />
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">

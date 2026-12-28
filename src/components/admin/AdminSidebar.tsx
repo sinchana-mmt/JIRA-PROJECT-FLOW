@@ -18,6 +18,7 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export interface AdminNavItem {
   href: string;
   icon: LucideIcon;
   badge?: string;
+  external?: boolean;
 }
 
 export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
@@ -37,7 +39,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { label: "Projects", href: "/admin/projects", icon: FolderKanban },
   { label: "Tasks", href: "/admin/tasks", icon: CheckSquare },
   { label: "Employees", href: "/admin/employees", icon: Users },
-  { label: "Issues & Follow-ups", href: "/admin/issues", icon: AlertOctagon },
+  { label: "IssueFlow", href: "#issueflow", icon: AlertOctagon, external: true },
   { label: "Reports", href: "/admin/reports", icon: BarChart3 },
   { label: "History", href: "/admin/history", icon: History },
   { label: "Notifications", href: "/admin/notifications", icon: Bell },
@@ -51,6 +53,7 @@ interface AdminSidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  issueFlowUrl: string;
 }
 
 /**
@@ -61,6 +64,7 @@ export function AdminSidebar({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  issueFlowUrl,
 }: AdminSidebarProps) {
   const pathname = usePathname();
 
@@ -120,6 +124,38 @@ export function AdminSidebar({
           <ul className="space-y-1">
             {ADMIN_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
+
+              if (item.external) {
+                return (
+                  <li key={item.label}>
+                    <a
+                      href={issueFlowUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={isMobile ? onCloseMobile : undefined}
+                      title={isCompact ? item.label : undefined}
+                      className={`group flex items-center justify-between rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground transition-all duration-150 hover:bg-secondary hover:text-foreground ${
+                        isCompact ? "justify-center px-2" : ""
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon
+                          className="h-4.5 w-4.5 shrink-0 text-muted-foreground/80 group-hover:text-foreground"
+                          aria-hidden="true"
+                        />
+                        {!isCompact && <span className="truncate">{item.label}</span>}
+                      </span>
+                      {!isCompact && (
+                        <ExternalLink
+                          className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 group-hover:text-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </a>
+                  </li>
+                );
+              }
+
               const active = isRouteActive(item.href);
 
               return (
