@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Globe,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -36,7 +37,8 @@ export const EMPLOYEE_NAV_ITEMS: readonly EmployeeNavItem[] = [
   { label: "Customers", href: "/employee/customers", icon: Building2 },
   { label: "My Projects", href: "/employee/projects", icon: FolderKanban },
   { label: "My Tasks", href: "/employee/tasks", icon: CheckSquare },
-  { label: "IssueFlow", href: "#issueflow", icon: AlertOctagon, external: true },
+  { label: "Issues & Follow-ups", href: "/employee/issues", icon: AlertOctagon },
+  { label: "IssueFlow", href: "#issueflow", icon: Globe, external: true },
   { label: "My History", href: "/employee/history", icon: History },
   { label: "Notifications", href: "/employee/notifications", icon: Bell },
   { label: "My To-Do", href: "/employee/todo", icon: ListTodo },

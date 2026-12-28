@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Globe,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -39,7 +40,8 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { label: "Projects", href: "/admin/projects", icon: FolderKanban },
   { label: "Tasks", href: "/admin/tasks", icon: CheckSquare },
   { label: "Employees", href: "/admin/employees", icon: Users },
-  { label: "IssueFlow", href: "#issueflow", icon: AlertOctagon, external: true },
+  { label: "Issues & Follow-ups", href: "/admin/issues", icon: AlertOctagon },
+  { label: "IssueFlow", href: "#issueflow", icon: Globe, external: true },
   { label: "Reports", href: "/admin/reports", icon: BarChart3 },
   { label: "History", href: "/admin/history", icon: History },
   { label: "Notifications", href: "/admin/notifications", icon: Bell },

@@ -41,6 +41,7 @@ import {
   TaskPriorityBadge,
   TaskStatusBadge,
 } from "@/components/admin/tasks/TaskBadges";
+import { EmployeeTaskQuickCheckbox } from "@/components/employee/EmployeeTaskQuickCheckbox";
 import { CommentsSection } from "@/components/collaboration/CommentsSection";
 import { AttachmentsSection } from "@/components/collaboration/AttachmentsSection";
 
@@ -386,30 +387,62 @@ export function EmployeeTasksClient({
               >
                 {/* Collapsed Summary Row */}
                 <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
-                  <button
-                    type="button"
-                    onClick={() => toggleExpandTask(task.id)}
-                    aria-expanded={isExpanded}
-                    className="flex min-w-0 flex-1 items-start gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md border border-accent/45 bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
-                          {task.issueKey}
-                        </span>
-                        <span className="truncate text-sm font-semibold text-foreground">
-                          {task.title}
-                        </span>
-                      </div>
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <FolderKanban
-                          className="h-3.5 w-3.5 text-accent"
-                          aria-hidden="true"
-                        />
-                        <span>{task.project.name}</span>
-                      </p>
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <div className="pt-0.5">
+                      <EmployeeTaskQuickCheckbox
+                        taskId={task.id}
+                        taskTitle={task.title}
+                        status={task.status}
+                        onSuccess={(nextStatus) =>
+                          setTaskFeedback((prev) => ({
+                            ...prev,
+                            [task.id]: {
+                              ok:
+                                nextStatus === "IN_REVIEW"
+                                  ? "Task submitted for review."
+                                  : "Task moved back to In Progress.",
+                            },
+                          }))
+                        }
+                        onError={(err) =>
+                          setTaskFeedback((prev) => ({
+                            ...prev,
+                            [task.id]: { err },
+                          }))
+                        }
+                      />
                     </div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleExpandTask(task.id)}
+                      aria-expanded={isExpanded}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-md border border-accent/45 bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                            {task.issueKey}
+                          </span>
+                          <span
+                            className={`truncate text-sm font-semibold ${
+                              task.status === "DONE"
+                                ? "line-through text-muted-foreground"
+                                : "text-foreground"
+                            }`}
+                          >
+                            {task.title}
+                          </span>
+                        </div>
+                        <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <FolderKanban
+                            className="h-3.5 w-3.5 text-accent"
+                            aria-hidden="true"
+                          />
+                          <span>{task.project.name}</span>
+                        </p>
+                      </div>
+                    </button>
+                  </div>
 
                   <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                     <TaskStatusBadge status={task.status} />
@@ -472,6 +505,29 @@ export function EmployeeTasksClient({
                     </button>
                   </div>
                 </div>
+
+                {!isExpanded && (feedback?.err || feedback?.ok) && (
+                  <div className="border-t border-border px-4 py-2.5">
+                    {feedback.err && (
+                      <div
+                        role="alert"
+                        className="flex items-center gap-2 text-xs text-destructive"
+                      >
+                        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{feedback.err}</span>
+                      </div>
+                    )}
+                    {feedback.ok && (
+                      <div
+                        role="status"
+                        className="flex items-center gap-2 text-xs text-success"
+                      >
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{feedback.ok}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Expanded Task Panel */}
                 {isExpanded && (

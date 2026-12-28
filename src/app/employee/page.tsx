@@ -26,6 +26,7 @@ import {
   TaskPriorityBadge,
   TaskStatusBadge,
 } from "@/components/admin/tasks/TaskBadges";
+import { EmployeeTaskQuickCheckbox } from "@/components/employee/EmployeeTaskQuickCheckbox";
 
 export const metadata: Metadata = {
   title: "Employee Dashboard — ProjectFlow",
@@ -286,12 +287,23 @@ async function EmployeeDashboardContent() {
                         {idx + 1}
                       </td>
                       <td className="px-3 py-2.5">
-                        <Link
-                          href={`/employee/tasks/${task.id}`}
-                          className="font-semibold text-foreground hover:text-accent"
-                        >
-                          {task.title}
-                        </Link>
+                        <div className="flex items-center gap-2.5">
+                          <EmployeeTaskQuickCheckbox
+                            taskId={task.id}
+                            taskTitle={task.title}
+                            status={task.status}
+                          />
+                          <Link
+                            href={`/employee/tasks/${task.id}`}
+                            className={`font-semibold hover:text-accent ${
+                              task.status === "DONE"
+                                ? "line-through text-muted-foreground"
+                                : "text-foreground"
+                            }`}
+                          >
+                            {task.title}
+                          </Link>
+                        </div>
                       </td>
                       <td className="px-3 py-2.5 text-muted-foreground">
                         {task.projectName}

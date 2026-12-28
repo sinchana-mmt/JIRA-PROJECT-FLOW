@@ -36,15 +36,23 @@ export function isTaskOverdue(
 
 /**
  * Enforces the employee task workflow:
- * Employees may start work (TODO -> IN_PROGRESS) and submit for review (IN_PROGRESS -> IN_REVIEW),
+ * Employees may move tasks across To Do, In Progress, and In Review
+ * (including one-click checkbox submission to In Review),
  * but cannot self-approve to DONE.
  */
 export function canEmployeeTransitionStatus(
   current: TaskStatus,
   next: TaskStatus
 ): boolean {
-  if (current === "TODO" && next === "IN_PROGRESS") return true;
-  if (current === "IN_PROGRESS" && next === "IN_REVIEW") return true;
+  if (current === "TODO" && (next === "IN_PROGRESS" || next === "IN_REVIEW")) {
+    return true;
+  }
+  if (current === "IN_PROGRESS" && next === "IN_REVIEW") {
+    return true;
+  }
+  if (current === "IN_REVIEW" && next === "IN_PROGRESS") {
+    return true;
+  }
   return false;
 }
 

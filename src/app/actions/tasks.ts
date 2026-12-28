@@ -1115,16 +1115,21 @@ export async function employeeUpdateTaskStatusAction(
     return {
       success: false,
       error:
-        "Employees can only move tasks from To Do to In Progress, or submit In Progress tasks for Review.",
+        "Employees can only move active tasks between To Do, In Progress, and In Review.",
     };
   }
+
+  const isSubmittingForReview = parsed.data === TaskStatus.IN_REVIEW;
+  const isReturningToProgress =
+    existing.status === TaskStatus.IN_REVIEW &&
+    parsed.data === TaskStatus.IN_PROGRESS;
 
   await prisma.$transaction(async (tx) => {
     await tx.task.update({
       where: { id: taskId },
       data: {
         status: parsed.data,
-        submittedAt: parsed.data === TaskStatus.IN_REVIEW ? new Date() : undefined,
+        submittedAt: isSubmittingForReview ? new Date() : undefined,
       },
     });
 
@@ -1133,9 +1138,10 @@ export async function employeeUpdateTaskStatusAction(
         taskId,
         actorId: user.id,
         field: "status",
-        action:
-          parsed.data === TaskStatus.IN_REVIEW
-            ? "submitted task for review"
+        action: isSubmittingForReview
+          ? "submitted task for review"
+          : isReturningToProgress
+            ? "moved task back to In Progress"
             : "started work",
         oldValue: existing.status,
         newValue: parsed.data,
@@ -1144,27 +1150,24 @@ export async function employeeUpdateTaskStatusAction(
 
     await tx.activity.create({
       data: {
-        category:
-          parsed.data === TaskStatus.IN_REVIEW
-            ? "Review submitted"
-            : "Status changed",
-        action:
-          parsed.data === TaskStatus.IN_REVIEW
-            ? `submitted ${existing.issueKey} for review`
-            : `moved ${existing.issueKey} to ${parsed.data}`,
+        category: isSubmittingForReview
+          ? "Review submitted"
+          : "Status changed",
+        action: isSubmittingForReview
+          ? `submitted ${existing.issueKey} for review`
+          : `moved ${existing.issueKey} to ${parsed.data}`,
         oldValue: existing.status,
         newValue: parsed.data,
-        description:
-          parsed.data === TaskStatus.IN_REVIEW
-            ? `Story "${existing.title}" submitted for review.`
-            : undefined,
+        description: isSubmittingForReview
+          ? `Story "${existing.title}" submitted for review.`
+          : undefined,
         actorId: user.id,
         projectId: existing.projectId,
         taskId,
       },
     });
 
-    if (parsed.data === TaskStatus.IN_REVIEW) {
+    if (isSubmittingForReview) {
       const adminIds = await getActiveAdminIds(tx);
       await notifyUsers({
         db: tx,
