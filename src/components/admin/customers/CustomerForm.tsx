@@ -67,6 +67,19 @@ const createEmptyBranchDraft = (): BranchDraftInput => ({
   subBranches: [],
 });
 
+function sanitizeBranchesDraft(
+  branches: BranchDraftInput[]
+): BranchDraftInput[] {
+  return branches
+    .filter((b) => b.name.trim().length > 0)
+    .map((b) => ({
+      ...b,
+      subBranches: (b.subBranches ?? []).filter(
+        (s) => s.name.trim().length > 0
+      ),
+    }));
+}
+
 /**
  * Shared Create / Edit Customer form:
  * - Company details on the left (Customer Name, Contact Person, Email, Phone, Industry, Website, Address, Status, Notes)
@@ -142,7 +155,7 @@ export function CustomerForm({
         website: inlineWebsite,
         notes: inlineNotes,
         status: inlineStatus,
-        branches: branchesDraft.filter((b) => b.name.trim().length > 0),
+        branches: sanitizeBranchesDraft(branchesDraft),
       });
       setInlineState(res);
       if (res.success && res.createdCustomer && onCreated) {
@@ -250,16 +263,7 @@ export function CustomerForm({
         <input
           type="hidden"
           name="branchesJson"
-          value={JSON.stringify(
-            branchesDraft
-              .filter((b) => b.name.trim().length > 0)
-              .map((b) => ({
-                ...b,
-                subBranches: (b.subBranches ?? []).filter(
-                  (s) => s.name.trim().length > 0
-                ),
-              }))
-          )}
+          value={JSON.stringify(sanitizeBranchesDraft(branchesDraft))}
         />
       )}
 
@@ -468,6 +472,11 @@ export function CustomerForm({
               className="w-full rounded-xl border border-border bg-white py-2.5 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
             />
           </div>
+          {state.fieldErrors?.industry?.[0] && (
+            <p className="mt-1 text-xs text-destructive">
+              {state.fieldErrors.industry[0]}
+            </p>
+          )}
         </div>
 
         <div>
@@ -564,6 +573,11 @@ export function CustomerForm({
               className="w-full rounded-xl border border-border bg-white py-2 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
             />
           </div>
+          {state.fieldErrors?.address?.[0] && (
+            <p className="mt-1 text-xs text-destructive">
+              {state.fieldErrors.address[0]}
+            </p>
+          )}
         </div>
 
         <div>
@@ -595,6 +609,11 @@ export function CustomerForm({
               className="w-full rounded-xl border border-border bg-white py-2 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/20"
             />
           </div>
+          {state.fieldErrors?.notes?.[0] && (
+            <p className="mt-1 text-xs text-destructive">
+              {state.fieldErrors.notes[0]}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -618,6 +637,17 @@ export function CustomerForm({
           Add Branch
         </button>
       </div>
+
+      {state.fieldErrors?.branches && state.fieldErrors.branches.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/35 bg-destructive/10 p-2.5 text-xs text-destructive space-y-1"
+        >
+          {state.fieldErrors.branches.map((msg, i) => (
+            <p key={i}>{msg}</p>
+          ))}
+        </div>
+      )}
 
       {branchesDraft.length === 0 ? (
         <p className="py-4 text-center text-xs text-muted-foreground">

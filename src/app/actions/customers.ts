@@ -31,7 +31,19 @@ function collectFieldErrors(
   const fieldErrors: Record<string, string[]> = {};
   for (const issue of issues) {
     const key = String(issue.path[0] ?? "form");
-    fieldErrors[key] = [...(fieldErrors[key] ?? []), issue.message];
+    let message = issue.message;
+    if (key === "branches" && typeof issue.path[1] === "number") {
+      const branchLabel = `Branch ${issue.path[1] + 1}`;
+      if (issue.path[2] === "subBranches" && typeof issue.path[3] === "number") {
+        message = `${branchLabel} · Sub-branch ${issue.path[3] + 1}: ${issue.message}`;
+      } else {
+        message = `${branchLabel}: ${issue.message}`;
+      }
+    }
+    const existing = fieldErrors[key] ?? [];
+    if (!existing.includes(message)) {
+      fieldErrors[key] = [...existing, message];
+    }
   }
   return fieldErrors;
 }

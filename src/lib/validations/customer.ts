@@ -7,13 +7,13 @@ const optionalShortText = (maxLen: number, label: string) =>
     .string()
     .trim()
     .max(maxLen, `${label} must be ${maxLen} characters or fewer.`)
-    .optional()
+    .nullish()
     .transform((v) => (v && v.length > 0 ? v : null));
 
 const optionalPhoneField = z
   .string()
   .trim()
-  .optional()
+  .nullish()
   .transform((v) => (v && v.length > 0 ? v : null))
   .refine(
     (v) => {
@@ -26,7 +26,7 @@ const optionalPhoneField = z
 const optionalEmailField = z
   .string()
   .trim()
-  .optional()
+  .nullish()
   .transform((v) => (v && v.length > 0 ? v.toLowerCase() : null))
   .refine(
     (v) => {
@@ -40,7 +40,7 @@ const optionalWebsiteField = z
   .string()
   .trim()
   .max(255, "Website URL must be 255 characters or fewer.")
-  .optional()
+  .nullish()
   .transform((v) => {
     if (!v || v.length === 0) return null;
     if (/^https?:\/\//i.test(v)) return v;
@@ -102,7 +102,7 @@ export const createCustomerBranchSchema = z.object({
   parentBranchId: z
     .string()
     .trim()
-    .optional()
+    .nullish()
     .transform((v) => (v && v.length > 0 ? v : null)),
   name: z
     .string()
