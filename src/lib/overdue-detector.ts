@@ -21,6 +21,7 @@ export interface NotifyUsersInput {
   taskId?: string | null;
   dailyFollowupId?: string | null;
   issueId?: string | null;
+  customerIssueId?: string | null;
   /**
    * Optional unique prefix per logical event; combined with recipientId to ensure
    * idempotency via `Notification.dedupeKey @unique` and `skipDuplicates: true`.
@@ -55,6 +56,7 @@ export async function createNotifications(
       taskId: input.taskId ?? null,
       dailyFollowupId: input.dailyFollowupId ?? null,
       issueId: input.issueId ?? null,
+      customerIssueId: input.customerIssueId ?? null,
       dedupeKey: input.dedupePrefix
         ? `${input.dedupePrefix}:${recipientId}`
         : null,

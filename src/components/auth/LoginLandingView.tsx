@@ -9,6 +9,8 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
     "Your Google account email is not verified and cannot be used to sign in.",
   GoogleNotConfigured:
     "Google OAuth is not configured yet. Please set AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET or sign in with email and password.",
+  KeycloakNotConfigured:
+    "Keycloak SSO is not configured yet. Please set AUTH_KEYCLOAK_ID, AUTH_KEYCLOAK_SECRET, and AUTH_KEYCLOAK_ISSUER or sign in with email and password.",
   OAuthAccountNotLinked:
     "This email is already registered with another sign-in method.",
   AccessDenied: "Access denied. Please contact your workspace administrator.",
@@ -21,6 +23,7 @@ interface LoginLandingViewProps {
   invited?: boolean;
   errorMessage?: string;
   googleConfigured: boolean;
+  keycloakConfigured: boolean;
 }
 
 /**
@@ -32,6 +35,7 @@ export function LoginLandingView({
   invited = false,
   errorMessage,
   googleConfigured,
+  keycloakConfigured,
 }: LoginLandingViewProps) {
   return (
     <div className="relative flex min-h-screen flex-col bg-background bg-grid-slate text-foreground">
@@ -79,6 +83,7 @@ export function LoginLandingView({
             invited={invited}
             errorMessage={errorMessage}
             googleConfigured={googleConfigured}
+            keycloakConfigured={keycloakConfigured}
           />
         </div>
       </main>

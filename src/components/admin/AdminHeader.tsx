@@ -39,6 +39,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/projects": "Projects",
   "/admin/tasks": "Tasks",
   "/admin/issues": "Issues & Follow-ups",
+  "/admin/issueflow": "IssueFlow",
   "/admin/history": "History",
   "/admin/daily-followups": "Daily Follow-ups",
   "/admin/todo": "My To-Do",
@@ -73,6 +74,7 @@ function resolvePageTitle(pathname: string): string {
   }
   if (pathname === "/admin/issues/new") return "Report Issue";
   if (pathname.startsWith("/admin/issues/")) return "Issue Details";
+  if (pathname.startsWith("/admin/issueflow/")) return "IssueFlow Issue";
   if (pathname.startsWith("/admin/daily-followups/")) return "Follow-up Details";
   if (pathname.startsWith("/admin/tasks/")) return "Task Details";
   return "Dashboard";

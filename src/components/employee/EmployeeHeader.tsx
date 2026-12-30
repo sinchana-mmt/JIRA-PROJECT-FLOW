@@ -38,6 +38,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/employee/projects": "My Projects",
   "/employee/tasks": "My Tasks",
   "/employee/issues": "Issues & Follow-ups",
+  "/employee/issueflow": "IssueFlow",
   "/employee/history": "My History",
   "/employee/todo": "My To-Do",
   "/employee/daily-followup": "Daily Follow-up / Work Documentation",
@@ -57,6 +58,7 @@ function resolvePageTitle(pathname: string): string {
   if (pathname.startsWith("/employee/customers/")) return "Customer Overview";
   if (pathname === "/employee/issues/new") return "Report Issue";
   if (pathname.startsWith("/employee/issues/")) return "Issue Details";
+  if (pathname.startsWith("/employee/issueflow/")) return "IssueFlow Issue";
   if (pathname.startsWith("/employee/projects/")) return "Project Details";
   if (pathname.startsWith("/employee/tasks/")) return "Task Details";
   return "Dashboard";

@@ -12,7 +12,6 @@ import type { HeaderNotificationsData } from "@/lib/notifications-types";
 interface AdminShellProps {
   user: AdminUserSummary;
   notifications: HeaderNotificationsData;
-  issueFlowUrl: string;
   children: ReactNode;
 }
 
@@ -23,7 +22,6 @@ interface AdminShellProps {
 export function AdminShell({
   user,
   notifications,
-  issueFlowUrl,
   children,
 }: AdminShellProps) {
   const [collapsed, setCollapsed] = useState(false);
@@ -36,7 +34,6 @@ export function AdminShell({
         onToggleCollapse={() => setCollapsed((prev) => !prev)}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
-        issueFlowUrl={issueFlowUrl}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">

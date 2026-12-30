@@ -6,7 +6,7 @@ import {
   LoginLandingView,
 } from "@/components/auth/LoginLandingView";
 import { getCurrentUser, getRoleHomePath } from "@/lib/auth";
-import { isGoogleOAuthConfigured } from "@/lib/env";
+import { isGoogleOAuthConfigured, isKeycloakConfigured } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Login — ProjectFlow",
@@ -42,6 +42,7 @@ async function HomeLoginContent({
       invited={invited}
       errorMessage={errorMessage}
       googleConfigured={isGoogleOAuthConfigured()}
+      keycloakConfigured={isKeycloakConfigured()}
     />
   );
 }

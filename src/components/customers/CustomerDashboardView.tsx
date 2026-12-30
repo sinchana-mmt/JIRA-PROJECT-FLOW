@@ -35,6 +35,10 @@ import {
   IssuePriorityBadge,
   IssueStatusBadge,
 } from "@/components/issues/IssueBadges";
+import {
+  CustomerShareLinksPanel,
+  type CustomerShareLinkRow,
+} from "@/components/issueflow/CustomerShareLinksPanel";
 import { UserAvatar } from "@/components/UserAvatar";
 
 function formatDate(date: Date | null): string {
@@ -58,6 +62,12 @@ function formatDateTime(date: Date): string {
 interface CustomerDashboardViewProps {
   detail: CustomerDetailResult;
   mode: "admin" | "employee";
+  issueFlowMeta?: {
+    issueKey: string | null;
+    canEditIssueKey: boolean;
+    customerIssuesCount: number;
+    shareLinks: CustomerShareLinkRow[];
+  };
 }
 
 /**
@@ -67,6 +77,7 @@ interface CustomerDashboardViewProps {
 export function CustomerDashboardView({
   detail,
   mode,
+  issueFlowMeta,
 }: CustomerDashboardViewProps) {
   const isAdmin = mode === "admin";
   const prefix = isAdmin ? "/admin" : "/employee";
@@ -625,7 +636,7 @@ export function CustomerDashboardView({
         </div>
 
         {/* Right Column: Branches */}
-        <div className="lg:col-span-5">
+        <div className="space-y-6 lg:col-span-5">
           <CustomerBranchesPanel
             customerId={customer.id}
             customerName={customer.name}
@@ -633,8 +644,34 @@ export function CustomerDashboardView({
             readOnly={!isAdmin}
             routePrefix={prefix}
           />
+
+          <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">IssueFlow</h3>
+              <p className="text-xs text-muted-foreground">
+                {issueFlowMeta
+                  ? `${issueFlowMeta.customerIssuesCount} customer issues tracked`
+                  : "Track customer-facing issues & share portals"}
+              </p>
+            </div>
+            <Link
+              href={`${prefix}/issueflow?customerId=${customer.id}`}
+              className="rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95"
+            >
+              Open IssueFlow
+            </Link>
+          </div>
         </div>
       </div>
+
+      {isAdmin && issueFlowMeta && (
+        <CustomerShareLinksPanel
+          customerId={customer.id}
+          issueKey={issueFlowMeta.issueKey}
+          canEditIssueKey={issueFlowMeta.canEditIssueKey}
+          shareLinks={issueFlowMeta.shareLinks}
+        />
+      )}
     </div>
   );
 }

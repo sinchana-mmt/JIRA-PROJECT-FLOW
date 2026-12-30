@@ -14,24 +14,27 @@ import {
 } from "lucide-react";
 import { loginAction, type AuthActionState } from "@/app/actions/auth";
 import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
+import { KeycloakAuthButton } from "@/components/auth/KeycloakAuthButton";
 
 interface LoginFormProps {
   registered?: boolean;
   invited?: boolean;
   errorMessage?: string;
   googleConfigured: boolean;
+  keycloakConfigured: boolean;
 }
 
 const INITIAL_STATE: AuthActionState = {};
 
 /**
- * Credential and Google OAuth sign-in form with client feedback and password visibility toggle.
+ * Credential, Keycloak OIDC, and Google OAuth sign-in form with client feedback.
  */
 export function LoginForm({
   registered = false,
   invited = false,
   errorMessage,
   googleConfigured,
+  keycloakConfigured,
 }: LoginFormProps) {
   const [state, formAction, isPending] = useActionState(loginAction, INITIAL_STATE);
   const [showPassword, setShowPassword] = useState(false);
@@ -158,22 +161,23 @@ export function LoginForm({
         </button>
       </form>
 
-      {googleConfigured && (
-        <>
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-border" />
-            <span className="mx-3 shrink text-xs font-medium text-muted-foreground/80">
-              or continue with
-            </span>
-            <div className="flex-grow border-t border-border" />
-          </div>
+      <div className="relative flex items-center py-1">
+        <div className="flex-grow border-t border-border" />
+        <span className="mx-3 shrink text-xs font-medium text-muted-foreground/80">
+          or continue with SSO
+        </span>
+        <div className="flex-grow border-t border-border" />
+      </div>
 
+      <div className="space-y-2.5">
+        <KeycloakAuthButton configured={keycloakConfigured} />
+        {googleConfigured && (
           <GoogleAuthButton
             label="Continue with Google"
             configured={googleConfigured}
           />
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }

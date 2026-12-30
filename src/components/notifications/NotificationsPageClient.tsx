@@ -69,6 +69,15 @@ function TypeBadge({ type }: { type: NotificationType }) {
     BUG_CHANGES_REQUESTED: "bg-destructive/12 text-destructive",
     BUG_VERIFIED: "bg-success/12 text-success",
     BUG_CLOSED: "bg-secondary text-muted-foreground",
+    CUSTOMER_ISSUE_CREATED: "bg-warning/15 text-foreground",
+    CUSTOMER_ISSUE_ASSIGNED: "bg-secondary text-foreground",
+    CUSTOMER_ISSUE_REASSIGNED: "bg-secondary text-foreground",
+    CUSTOMER_ISSUE_ESCALATED: "bg-destructive/12 text-destructive",
+    CUSTOMER_ISSUE_COMMENT: "bg-secondary text-foreground",
+    CUSTOMER_ISSUE_PRIORITY_CHANGED: "bg-warning/15 text-foreground",
+    CUSTOMER_ISSUE_STATUS_CHANGED: "bg-secondary text-foreground",
+    CUSTOMER_ISSUE_CLOSED: "bg-success/12 text-success",
+    CUSTOMER_ISSUE_REOPENED: "bg-warning/15 text-foreground",
   };
 
   return (

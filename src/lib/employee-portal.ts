@@ -57,6 +57,7 @@ export interface EmployeeDashboardData {
     taskId: string | null;
     dailyFollowupId: string | null;
     issueId: string | null;
+    customerIssueId: string | null;
     isRead: boolean;
     createdAt: Date;
   }>;
@@ -274,6 +275,7 @@ export async function getEmployeeDashboardData(
         taskId: true,
         dailyFollowupId: true,
         issueId: true,
+        customerIssueId: true,
         isRead: true,
         createdAt: true,
       },

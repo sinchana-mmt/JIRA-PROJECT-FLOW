@@ -28,6 +28,7 @@ const notificationSelect = {
   taskId: true,
   dailyFollowupId: true,
   issueId: true,
+  customerIssueId: true,
   isRead: true,
   createdAt: true,
   project: {
@@ -45,6 +46,13 @@ const notificationSelect = {
     select: {
       title: true,
       ticketKey: true,
+    },
+  },
+  customerIssue: {
+    select: {
+      title: true,
+      number: true,
+      customer: { select: { issueKey: true, customerCode: true } },
     },
   },
 } satisfies Prisma.NotificationSelect;
@@ -69,6 +77,8 @@ function serializeNotification(row: NotificationRow): SerializedNotification {
     issueId: row.issueId,
     issueTicketKey: row.issue?.ticketKey ?? null,
     issueTitle: row.issue?.title ?? null,
+    customerIssueId: row.customerIssueId,
+    customerIssueTitle: row.customerIssue?.title ?? null,
     isRead: row.isRead,
     createdAt: row.createdAt.toISOString(),
   };
@@ -85,6 +95,7 @@ export interface NotifyUsersOptions {
   taskId?: string | null;
   dailyFollowupId?: string | null;
   issueId?: string | null;
+  customerIssueId?: string | null;
   dedupePrefix?: string | null;
   db?: NotificationDbClient;
 }
@@ -103,6 +114,7 @@ export async function notifyUsers(
     taskId: options.taskId,
     dailyFollowupId: options.dailyFollowupId,
     issueId: options.issueId,
+    customerIssueId: options.customerIssueId,
     dedupePrefix: options.dedupePrefix,
     db: options.db ?? prisma,
   });

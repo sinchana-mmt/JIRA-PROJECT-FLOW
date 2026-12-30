@@ -8,6 +8,10 @@ import { getToken } from "next-auth/jwt";
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  if (pathname.startsWith("/share") || pathname.startsWith("/api/share")) {
+    return NextResponse.next();
+  }
+
   const isHttps =
     request.headers.get("x-forwarded-proto") === "https" ||
     request.nextUrl.protocol === "https:";

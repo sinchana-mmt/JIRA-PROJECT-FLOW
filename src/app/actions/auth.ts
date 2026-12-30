@@ -6,7 +6,7 @@ import { Prisma, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { isGoogleOAuthConfigured } from "@/lib/env";
+import { isGoogleOAuthConfigured, isKeycloakConfigured } from "@/lib/env";
 import { getRoleHomePath } from "@/lib/auth";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
 
@@ -172,6 +172,17 @@ export async function googleSignInAction() {
   }
 
   await signIn("google", { redirectTo: "/auth/redirect" });
+}
+
+/**
+ * Initiates Keycloak OIDC sign-in when configured.
+ */
+export async function keycloakSignInAction() {
+  if (!isKeycloakConfigured()) {
+    redirect("/login?error=KeycloakNotConfigured");
+  }
+
+  await signIn("keycloak", { redirectTo: "/auth/redirect" });
 }
 
 /**

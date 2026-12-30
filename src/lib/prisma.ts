@@ -15,7 +15,11 @@ const hasCurrentDelegates = Boolean(
     "customer" in existingClient &&
     typeof existingClient.customer?.count === "function" &&
     "customerBranch" in existingClient &&
-    typeof existingClient.customerBranch?.count === "function"
+    typeof existingClient.customerBranch?.count === "function" &&
+    "customerIssue" in existingClient &&
+    typeof existingClient.customerIssue?.count === "function" &&
+    "shareLink" in existingClient &&
+    typeof existingClient.shareLink?.count === "function"
 );
 
 export const prisma =

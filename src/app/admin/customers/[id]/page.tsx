@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Role } from "@prisma/client";
 import { requireRole } from "@/lib/auth";
 import { getCustomerById } from "@/lib/customers";
+import { listCustomerShareLinks } from "@/lib/issueflow";
+import { prisma } from "@/lib/prisma";
 import { CustomerDashboardView } from "@/components/customers/CustomerDashboardView";
 
 export const metadata: Metadata = {
@@ -20,12 +22,44 @@ async function CustomerDetailContent({
   await requireRole(Role.ADMIN);
   const { id } = await paramsPromise;
 
-  const detail = await getCustomerById(id);
+  const [detail, customerRecord, customerIssuesCount, shareLinks] =
+    await Promise.all([
+      getCustomerById(id),
+      prisma.customer.findUnique({
+        where: { id },
+        select: { issueKey: true },
+      }),
+      prisma.customerIssue.count({ where: { customerId: id } }),
+      listCustomerShareLinks(id),
+    ]);
+
   if (!detail) {
     notFound();
   }
 
-  return <CustomerDashboardView detail={detail} mode="admin" />;
+  return (
+    <CustomerDashboardView
+      detail={detail}
+      mode="admin"
+      issueFlowMeta={{
+        issueKey: customerRecord?.issueKey ?? null,
+        canEditIssueKey: customerIssuesCount === 0,
+        customerIssuesCount,
+        shareLinks: shareLinks.map((link) => ({
+          id: link.id,
+          permission: link.permission,
+          expiresAt: link.expiresAt ? link.expiresAt.toISOString() : null,
+          revokedAt: link.revokedAt ? link.revokedAt.toISOString() : null,
+          isExpired: link.isExpired,
+          hasAccessCode: Boolean(link.accessCodeHash),
+          createdAt: link.createdAt.toISOString(),
+          createdByName:
+            link.createdBy?.name ?? link.createdBy?.email ?? null,
+          recipients: link.recipients,
+        })),
+      }}
+    />
+  );
 }
 
 export default function AdminCustomerDetailPage({

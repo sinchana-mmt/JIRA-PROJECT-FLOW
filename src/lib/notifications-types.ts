@@ -21,6 +21,8 @@ export interface SerializedNotification {
   issueId: string | null;
   issueTicketKey: string | null;
   issueTitle: string | null;
+  customerIssueId: string | null;
+  customerIssueTitle: string | null;
   isRead: boolean;
   createdAt: string;
 }
@@ -40,11 +42,18 @@ export function getNotificationHref(
   notification: Pick<
     SerializedNotification,
     "taskId" | "projectId" | "dailyFollowupId" | "issueId"
-  > & { issueTicketKey?: string | null; type?: NotificationType },
+  > & {
+    customerIssueId?: string | null;
+    issueTicketKey?: string | null;
+    type?: NotificationType;
+  },
   role: Role | "ADMIN" | "EMPLOYEE",
 ): string {
   const basePath = role === "ADMIN" ? "/admin" : "/employee";
 
+  if (notification.customerIssueId) {
+    return `${basePath}/issueflow/${notification.customerIssueId}`;
+  }
   if (notification.issueId) {
     return `${basePath}/issues/${notification.issueTicketKey ?? notification.issueId}`;
   }
@@ -121,6 +130,24 @@ export function getNotificationTypeLabel(type: NotificationType): string {
       return "Bug verified";
     case "BUG_CLOSED":
       return "Bug closed";
+    case "CUSTOMER_ISSUE_CREATED":
+      return "Customer issue created";
+    case "CUSTOMER_ISSUE_ASSIGNED":
+      return "Customer issue assigned";
+    case "CUSTOMER_ISSUE_REASSIGNED":
+      return "Customer issue reassigned";
+    case "CUSTOMER_ISSUE_ESCALATED":
+      return "Customer issue escalated";
+    case "CUSTOMER_ISSUE_COMMENT":
+      return "Customer issue comment";
+    case "CUSTOMER_ISSUE_PRIORITY_CHANGED":
+      return "Issue priority changed";
+    case "CUSTOMER_ISSUE_STATUS_CHANGED":
+      return "Issue status changed";
+    case "CUSTOMER_ISSUE_CLOSED":
+      return "Customer issue closed";
+    case "CUSTOMER_ISSUE_REOPENED":
+      return "Customer issue reopened";
     default:
       return "Notification";
   }

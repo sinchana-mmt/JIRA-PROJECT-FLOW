@@ -67,6 +67,35 @@ enum NotificationType {
   BUG_CHANGES_REQUESTED
   BUG_VERIFIED
   BUG_CLOSED
+  CUSTOMER_ISSUE_CREATED
+  CUSTOMER_ISSUE_ASSIGNED
+  CUSTOMER_ISSUE_REASSIGNED
+  CUSTOMER_ISSUE_ESCALATED
+  CUSTOMER_ISSUE_COMMENT
+  CUSTOMER_ISSUE_PRIORITY_CHANGED
+  CUSTOMER_ISSUE_STATUS_CHANGED
+  CUSTOMER_ISSUE_CLOSED
+  CUSTOMER_ISSUE_REOPENED
+}
+
+enum CustomerIssueStatus {
+  OPEN
+  PENDING
+  IN_PROGRESS
+  CLOSED
+}
+
+enum CustomerIssuePriority {
+  P1
+  P2
+  P3
+  P4
+}
+
+enum SharePermission {
+  READ
+  COMMENT
+  UPLOAD
 }
 
 enum NotificationPriority {
@@ -179,6 +208,19 @@ model User {
   bugFixesReviewed       Issue[]         @relation("BugReviewedBy")
   issueNotes             IssueNote[]
   issueHistoryEntries    IssueHistory[]
+  reportedCustomerIssues       CustomerIssue[]           @relation("CustomerIssueReporter")
+  assignedCustomerIssues       CustomerIssue[]           @relation("CustomerIssueAssignee")
+  escalatedCustomerIssues      CustomerIssue[]           @relation("CustomerIssueEscalation")
+  customerIssueComments        CustomerIssueComment[]
+  customerIssueAttachments     CustomerIssueAttachment[]
+  customerIssueActivities      CustomerIssueActivity[]
+  customerIssueAssignmentsMade CustomerIssueAssignment[] @relation("CustomerIssueAssignmentActor")
+  customerIssueAssignmentsFrom CustomerIssueAssignment[] @relation("CustomerIssueAssignmentFrom")
+  customerIssueAssignmentsTo   CustomerIssueAssignment[] @relation("CustomerIssueAssignmentTo")
+  customerIssueEscalationsMade CustomerIssueEscalation[] @relation("CustomerIssueEscalationActor")
+  customerIssueEscalationsFrom CustomerIssueEscalation[] @relation("CustomerIssueEscalationFrom")
+  customerIssueEscalationsTo   CustomerIssueEscalation[] @relation("CustomerIssueEscalationTo")
+  shareLinksCreated            ShareLink[]
 
   @@index([role, isActive])
   @@index([department])
@@ -201,25 +243,29 @@ model EmployeeInvite {
 }
 
 model Customer {
-  id            String         @id @default(cuid())
-  customerCode  String         @unique
-  name          String
-  contactPerson String?
-  email         String
-  phone         String?
-  industry      String?
-  address       String?        @db.Text
-  website       String?
-  notes         String?        @db.Text
-  status        CustomerStatus @default(ACTIVE)
-  archivedAt    DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id              String         @id @default(cuid())
+  customerCode    String         @unique
+  issueKey        String?        @unique
+  nextIssueNumber Int            @default(1)
+  name            String
+  contactPerson   String?
+  email           String
+  phone           String?
+  industry        String?
+  address         String?        @db.Text
+  website         String?
+  notes           String?        @db.Text
+  status          CustomerStatus @default(ACTIVE)
+  archivedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  branches   CustomerBranch[]
-  projects   Project[]
-  issues     Issue[]
-  activities Activity[]
+  branches       CustomerBranch[]
+  projects       Project[]
+  issues         Issue[]
+  customerIssues CustomerIssue[]
+  shareLinks     ShareLink[]
+  activities     Activity[]
 
   @@index([status])
   @@index([name])
@@ -249,10 +295,11 @@ model CustomerBranch {
   customer     Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
   parentBranch CustomerBranch?  @relation("CustomerSubBranches", fields: [parentBranchId], references: [id], onDelete: Cascade)
   subBranches  CustomerBranch[] @relation("CustomerSubBranches")
-  projects     Project[]
-  tasks        Task[]
-  issues       Issue[]
-  activities   Activity[]
+  projects       Project[]
+  tasks          Task[]
+  issues         Issue[]
+  customerIssues CustomerIssue[]
+  activities     Activity[]
 
   @@index([customerId])
   @@index([customerId, status])
@@ -457,6 +504,7 @@ model Notification {
   taskId          String?
   dailyFollowupId String?
   issueId         String?
+  customerIssueId String?
   dedupeKey       String?              @unique
   isRead          Boolean              @default(false)
   createdAt       DateTime             @default(now())
@@ -466,14 +514,18 @@ model Notification {
   task          Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
   dailyFollowup DailyFollowUp? @relation(fields: [dailyFollowupId], references: [id], onDelete: Cascade)
   issue         Issue?         @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  customerIssue CustomerIssue? @relation(fields: [customerIssueId], references: [id], onDelete: Cascade)
 
   @@index([recipientId, isRead, createdAt])
   @@index([recipientId, createdAt])
   @@index([issueId])
+  @@index([customerIssueId])
 }
 
 model WorkspaceSettings {
   id                         String   @id @default("default")
+  organizationName           String   @default("ProjectFlow")
+  timezone                   String   @default("Asia/Kolkata")
   allowBackdatedFollowups    Boolean  @default(false)
   ticketNotifyAdmins         Boolean  @default(true)
   ticketNotifyDepartment     Boolean  @default(true)
@@ -711,4 +763,171 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model CustomerIssue {
+  id            String                @id @default(cuid())
+  customerId    String
+  branchId      String?
+  number        Int
+  title         String
+  description   String?               @db.Text
+  status        CustomerIssueStatus   @default(OPEN)
+  priority      CustomerIssuePriority @default(P3)
+  assigneeId    String?
+  reporterId    String?
+  reporterName  String                @default("")
+  escalatedToId String?
+  dueDate       DateTime?             @db.Date
+  closedAt      DateTime?
+  archivedAt    DateTime?
+  reportedAt    DateTime              @default(now())
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  customer      Customer                  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  branch        CustomerBranch?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  assignee      User?                     @relation("CustomerIssueAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporter      User?                     @relation("CustomerIssueReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  escalatedTo   User?                     @relation("CustomerIssueEscalation", fields: [escalatedToId], references: [id], onDelete: SetNull)
+  comments      CustomerIssueComment[]
+  attachments   CustomerIssueAttachment[]
+  activities    CustomerIssueActivity[]
+  assignments   CustomerIssueAssignment[]
+  escalations   CustomerIssueEscalation[]
+  notifications Notification[]
+
+  @@unique([customerId, number])
+  @@index([customerId, status])
+  @@index([customerId, branchId])
+  @@index([assigneeId, status])
+  @@index([escalatedToId])
+  @@index([reporterId])
+  @@index([dueDate])
+  @@index([closedAt])
+  @@index([updatedAt])
+  @@index([archivedAt])
+  @@index([reportedAt])
+}
+
+model CustomerIssueComment {
+  id              String   @id @default(cuid())
+  customerIssueId String
+  authorId        String?
+  authorName      String
+  body            String   @db.Text
+  internal        Boolean  @default(true)
+  shareLinkId     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  customerIssue CustomerIssue @relation(fields: [customerIssueId], references: [id], onDelete: Cascade)
+  author        User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  shareLink     ShareLink?    @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
+
+  @@index([customerIssueId, createdAt])
+}
+
+model CustomerIssueActivity {
+  id              String   @id @default(cuid())
+  customerIssueId String
+  actorId         String?
+  actorName       String
+  action          String
+  field           String?
+  oldValue        String?
+  newValue        String?
+  createdAt       DateTime @default(now())
+
+  customerIssue CustomerIssue @relation(fields: [customerIssueId], references: [id], onDelete: Cascade)
+  actor         User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([customerIssueId, createdAt])
+}
+
+model CustomerIssueAttachment {
+  id              String   @id @default(cuid())
+  customerIssueId String
+  fileName        String
+  storageKey      String   @unique
+  mimeType        String
+  sizeBytes       Int
+  uploadedById    String?
+  uploadedByName  String
+  shareLinkId     String?
+  shareable       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  customerIssue CustomerIssue @relation(fields: [customerIssueId], references: [id], onDelete: Cascade)
+  uploadedBy    User?         @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  shareLink     ShareLink?    @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
+
+  @@index([customerIssueId])
+}
+
+model CustomerIssueAssignment {
+  id              String   @id @default(cuid())
+  customerIssueId String
+  actorId         String?
+  actorName       String   @default("")
+  fromUserId      String?
+  toUserId        String?
+  createdAt       DateTime @default(now())
+
+  customerIssue CustomerIssue @relation(fields: [customerIssueId], references: [id], onDelete: Cascade)
+  actor         User?         @relation("CustomerIssueAssignmentActor", fields: [actorId], references: [id], onDelete: SetNull)
+  fromUser      User?         @relation("CustomerIssueAssignmentFrom", fields: [fromUserId], references: [id], onDelete: SetNull)
+  toUser        User?         @relation("CustomerIssueAssignmentTo", fields: [toUserId], references: [id], onDelete: SetNull)
+
+  @@index([customerIssueId, createdAt])
+}
+
+model CustomerIssueEscalation {
+  id              String   @id @default(cuid())
+  customerIssueId String
+  actorId         String?
+  actorName       String   @default("")
+  fromUserId      String?
+  toUserId        String?
+  toName          String   @default("")
+  reason          String   @db.Text
+  createdAt       DateTime @default(now())
+
+  customerIssue CustomerIssue @relation(fields: [customerIssueId], references: [id], onDelete: Cascade)
+  actor         User?         @relation("CustomerIssueEscalationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  fromUser      User?         @relation("CustomerIssueEscalationFrom", fields: [fromUserId], references: [id], onDelete: SetNull)
+  toUser        User?         @relation("CustomerIssueEscalationTo", fields: [toUserId], references: [id], onDelete: SetNull)
+
+  @@index([customerIssueId, createdAt])
+}
+
+model ShareLink {
+  id             String          @id @default(cuid())
+  customerId     String
+  tokenHash      String          @unique
+  permission     SharePermission @default(READ)
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  accessCodeHash String?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+
+  customer    Customer                  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdBy   User?                     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  comments    CustomerIssueComment[]
+  attachments CustomerIssueAttachment[]
+  recipients  ShareLinkRecipient[]
+
+  @@index([customerId])
+}
+
+model ShareLinkRecipient {
+  id          String   @id @default(cuid())
+  shareLinkId String
+  email       String
+  createdAt   DateTime @default(now())
+
+  shareLink ShareLink @relation(fields: [shareLinkId], references: [id], onDelete: Cascade)
+
+  @@unique([shareLinkId, email])
 }

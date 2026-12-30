@@ -17,7 +17,6 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Globe,
   X,
   type LucideIcon,
@@ -29,7 +28,6 @@ export interface EmployeeNavItem {
   label: string;
   href: string;
   icon: LucideIcon;
-  external?: boolean;
 }
 
 export const EMPLOYEE_NAV_ITEMS: readonly EmployeeNavItem[] = [
@@ -38,7 +36,7 @@ export const EMPLOYEE_NAV_ITEMS: readonly EmployeeNavItem[] = [
   { label: "My Projects", href: "/employee/projects", icon: FolderKanban },
   { label: "My Tasks", href: "/employee/tasks", icon: CheckSquare },
   { label: "Issues & Follow-ups", href: "/employee/issues", icon: AlertOctagon },
-  { label: "IssueFlow", href: "#issueflow", icon: Globe, external: true },
+  { label: "IssueFlow", href: "/employee/issueflow", icon: Globe },
   { label: "My History", href: "/employee/history", icon: History },
   { label: "Notifications", href: "/employee/notifications", icon: Bell },
   { label: "My To-Do", href: "/employee/todo", icon: ListTodo },
@@ -52,7 +50,6 @@ interface EmployeeSidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  issueFlowUrl: string;
 }
 
 /**
@@ -63,7 +60,6 @@ export function EmployeeSidebar({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
-  issueFlowUrl,
 }: EmployeeSidebarProps) {
   const pathname = usePathname();
 
@@ -121,38 +117,6 @@ export function EmployeeSidebar({
           <ul className="space-y-1">
             {EMPLOYEE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-
-              if (item.external) {
-                return (
-                  <li key={item.label}>
-                    <a
-                      href={issueFlowUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={isMobile ? onCloseMobile : undefined}
-                      title={isCompact ? item.label : undefined}
-                      className={`group flex items-center justify-between rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground transition-all duration-150 hover:bg-secondary hover:text-foreground ${
-                        isCompact ? "justify-center px-2" : ""
-                      }`}
-                    >
-                      <span className="flex items-center gap-3 min-w-0">
-                        <Icon
-                          className="h-4.5 w-4.5 shrink-0 text-muted-foreground/80 group-hover:text-foreground"
-                          aria-hidden="true"
-                        />
-                        {!isCompact && <span className="truncate">{item.label}</span>}
-                      </span>
-                      {!isCompact && (
-                        <ExternalLink
-                          className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 group-hover:text-foreground"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </a>
-                  </li>
-                );
-              }
-
               const active = isRouteActive(item.href);
 
               return (
