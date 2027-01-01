@@ -10,6 +10,9 @@ import {
   User,
   ChevronRight,
   UserCheck,
+  AlertOctagon,
+  ListTodo,
+  ClipboardList,
 } from "lucide-react";
 import { Role } from "@prisma/client";
 import { logoutAction } from "@/app/actions/auth";
@@ -41,7 +44,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/employee/issueflow": "IssueFlow",
   "/employee/history": "My History",
   "/employee/todo": "My To-Do",
-  "/employee/daily-followup": "Daily Follow-up / Work Documentation",
+  "/employee/daily-followup": "Daily Follow-up",
   "/employee/reports": "My Workload",
   "/employee/notifications": "Notifications",
   "/employee/profile": "Profile",
@@ -64,9 +67,6 @@ function resolvePageTitle(pathname: string): string {
   return "Dashboard";
 }
 
-/**
- * Sticky top header for the Employee Workspace portal.
- */
 export function EmployeeHeader({
   user,
   notifications,
@@ -102,7 +102,7 @@ export function EmployeeHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white/95 backdrop-blur-md">
-      <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -130,7 +130,31 @@ export function EmployeeHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="hidden xl:flex items-center gap-1.5 rounded-xl border border-border bg-background/80 p-1">
+            <Link
+              href="/employee/issues/new"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition-opacity hover:opacity-95"
+            >
+              <AlertOctagon className="h-3.5 w-3.5" aria-hidden="true" />
+              Raise Ticket
+            </Link>
+            <Link
+              href="/employee/todo"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:bg-white hover:text-foreground"
+            >
+              <ListTodo className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              My To-Do
+            </Link>
+            <Link
+              href="/employee/daily-followup"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:bg-white hover:text-foreground"
+            >
+              <ClipboardList className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              Follow-up
+            </Link>
+          </div>
+
           <GlobalSearch role={Role.EMPLOYEE} />
           <NotificationBell role={Role.EMPLOYEE} initialData={notifications} />
 
@@ -140,7 +164,7 @@ export function EmployeeHeader({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-2.5 rounded-xl border border-border bg-white py-1.5 pr-2.5 pl-1.5 text-left transition-colors hover:border-accent/60 hover:bg-background"
+              className="flex items-center gap-2 rounded-xl border border-border bg-white py-1.5 pr-2.5 pl-1.5 text-left transition-colors hover:border-accent/60 hover:bg-background"
             >
               <UserAvatar
                 name={user.name}
@@ -148,7 +172,7 @@ export function EmployeeHeader({
                 image={user.image}
                 size="sm"
               />
-              <div className="hidden sm:block max-w-[140px]">
+              <div className="hidden sm:block max-w-[130px]">
                 <p className="truncate text-xs font-semibold text-foreground">
                   {displayName}
                 </p>
@@ -176,6 +200,36 @@ export function EmployeeHeader({
                     <UserCheck className="h-3 w-3" aria-hidden="true" />
                     {user.role}
                   </span>
+                </div>
+
+                <div className="xl:hidden border-b border-border py-1">
+                  <Link
+                    href="/employee/issues/new"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-foreground/85 hover:bg-background"
+                  >
+                    <AlertOctagon className="h-4 w-4 text-accent" aria-hidden="true" />
+                    Raise Ticket
+                  </Link>
+                  <Link
+                    href="/employee/todo"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-foreground/85 hover:bg-background"
+                  >
+                    <ListTodo className="h-4 w-4 text-accent" aria-hidden="true" />
+                    My To-Do
+                  </Link>
+                  <Link
+                    href="/employee/daily-followup"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-foreground/85 hover:bg-background"
+                  >
+                    <ClipboardList className="h-4 w-4 text-accent" aria-hidden="true" />
+                    Follow-up
+                  </Link>
                 </div>
 
                 <div className="py-1">

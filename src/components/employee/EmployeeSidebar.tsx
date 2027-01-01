@@ -80,9 +80,14 @@ export function EmployeeSidebar({
             <Link
               href="/employee"
               aria-label="ProjectFlow Employee Dashboard"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-xs font-bold text-white shadow-sm"
+              className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-border bg-white p-0.5 shadow-xs"
             >
-              PF
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.jpg"
+                alt="Mysore Minds logo"
+                className="h-full w-full object-contain"
+              />
             </Link>
           ) : (
             <BrandLogo href="/employee" size="sm" />

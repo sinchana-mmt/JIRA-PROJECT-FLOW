@@ -358,55 +358,127 @@ export function IssueFlowWorkspaceClient({
         </div>
       </div>
 
-      {/* KPI Strip */}
+      {/* KPI Strip (Single-Line Clickable Filters) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-        <div className="rounded-2xl border border-border bg-white p-4 shadow-xs">
+        <button
+          type="button"
+          onClick={() => updateUrl({ status: "all", priority: "all", page: 1 })}
+          className={`rounded-2xl border bg-white p-4 text-left shadow-xs transition-colors hover:border-accent/70 cursor-pointer ${
+            initialFilters.status === "all" && initialFilters.priority === "all"
+              ? "border-accent/70 ring-1 ring-accent/30"
+              : "border-border"
+          }`}
+        >
           <p className="text-[11px] font-semibold uppercase text-muted-foreground">
             Total Issues
           </p>
           <p className="mt-1 text-2xl font-extrabold text-foreground">{stats.total}</p>
-        </div>
-        <div className="rounded-2xl border border-border bg-white p-4 shadow-xs">
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            updateUrl({
+              status: initialFilters.status === "OPEN" ? "all" : "OPEN",
+              page: 1,
+            })
+          }
+          className={`rounded-2xl border bg-white p-4 text-left shadow-xs transition-colors hover:border-warning/70 cursor-pointer ${
+            initialFilters.status === "OPEN"
+              ? "border-warning ring-1 ring-warning/40"
+              : "border-border"
+          }`}
+        >
           <p className="text-[11px] font-semibold uppercase text-muted-foreground">
             Open
           </p>
           <p className="mt-1 text-2xl font-extrabold text-warning">{stats.open}</p>
-        </div>
-        <div className="rounded-2xl border border-border bg-white p-4 shadow-xs">
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            updateUrl({
+              status: initialFilters.status === "PENDING" ? "all" : "PENDING",
+              page: 1,
+            })
+          }
+          className={`rounded-2xl border bg-white p-4 text-left shadow-xs transition-colors hover:border-accent/70 cursor-pointer ${
+            initialFilters.status === "PENDING"
+              ? "border-accent ring-1 ring-accent/40"
+              : "border-border"
+          }`}
+        >
           <p className="text-[11px] font-semibold uppercase text-muted-foreground">
             Pending
           </p>
           <p className="mt-1 text-2xl font-extrabold text-foreground">{stats.pending}</p>
-        </div>
-        <div className="rounded-2xl border border-border bg-white p-4 shadow-xs">
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            updateUrl({
+              status:
+                initialFilters.status === "IN_PROGRESS" ? "all" : "IN_PROGRESS",
+              page: 1,
+            })
+          }
+          className={`rounded-2xl border bg-white p-4 text-left shadow-xs transition-colors hover:border-primary/70 cursor-pointer ${
+            initialFilters.status === "IN_PROGRESS"
+              ? "border-primary ring-1 ring-primary/30"
+              : "border-border"
+          }`}
+        >
           <p className="text-[11px] font-semibold uppercase text-muted-foreground">
             In Progress
           </p>
           <p className="mt-1 text-2xl font-extrabold text-primary">{stats.inProgress}</p>
-        </div>
-        <div className="rounded-2xl border border-border bg-white p-4 shadow-xs">
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            updateUrl({
+              status: initialFilters.status === "CLOSED" ? "all" : "CLOSED",
+              page: 1,
+            })
+          }
+          className={`rounded-2xl border bg-white p-4 text-left shadow-xs transition-colors hover:border-success/70 cursor-pointer ${
+            initialFilters.status === "CLOSED"
+              ? "border-success ring-1 ring-success/40"
+              : "border-border"
+          }`}
+        >
           <p className="text-[11px] font-semibold uppercase text-muted-foreground">
             Closed
           </p>
           <p className="mt-1 text-2xl font-extrabold text-success">{stats.closed}</p>
-        </div>
+        </button>
         <div className="rounded-2xl border border-border bg-white p-4 shadow-xs">
           <p className="text-[11px] font-semibold uppercase text-muted-foreground">
             Open Priority Mix
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-mono font-bold">
-            <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive">
-              P1:{stats.openByPriority.P1}
-            </span>
-            <span className="rounded bg-warning/20 px-1.5 py-0.5 text-foreground">
-              P2:{stats.openByPriority.P2}
-            </span>
-            <span className="rounded bg-secondary px-1.5 py-0.5 text-foreground">
-              P3:{stats.openByPriority.P3}
-            </span>
-            <span className="rounded bg-background px-1.5 py-0.5 text-muted-foreground">
-              P4:{stats.openByPriority.P4}
-            </span>
+            {(["P1", "P2", "P3", "P4"] as const).map((prio) => (
+              <button
+                key={prio}
+                type="button"
+                onClick={() =>
+                  updateUrl({
+                    priority: initialFilters.priority === prio ? "all" : prio,
+                    page: 1,
+                  })
+                }
+                className={`rounded px-1.5 py-0.5 transition-opacity hover:opacity-80 cursor-pointer ${
+                  prio === "P1"
+                    ? "bg-destructive/15 text-destructive"
+                    : prio === "P2"
+                      ? "bg-warning/20 text-foreground"
+                      : prio === "P3"
+                        ? "bg-secondary text-foreground"
+                        : "bg-background text-muted-foreground"
+                } ${initialFilters.priority === prio ? "ring-1 ring-foreground" : ""}`}
+              >
+                {prio}:{stats.openByPriority[prio]}
+              </button>
+            ))}
           </div>
         </div>
       </div>

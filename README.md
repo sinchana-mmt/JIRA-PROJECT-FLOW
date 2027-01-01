@@ -1,127 +1,186 @@
 # ProjectFlow
 
-**Plan Better. Work Smarter. Deliver Faster.**
-
-ProjectFlow is a full-stack SaaS project and task management platform built with Next.js App Router, TypeScript, Tailwind CSS, PostgreSQL, Prisma ORM, Auth.js (NextAuth v5), Recharts, and dnd-kit.
+Unified **Project Delivery, Workforce Tracking, Ticketing & Bug Tracking, Daily Follow-ups, IssueFlow Customer Portal, and Keycloak Authentication** platform built with **Next.js 16 (App Router)**, **React 19**, **TypeScript 5**, **Prisma ORM 6**, **PostgreSQL**, and **Auth.js v5**.
 
 ---
 
-## Core Capabilities
+## Table of Contents
 
-- **Public SaaS Landing Page & Auth (`/`, `/login`, `/register`, `/invite/[token]`)**
-  - Credential registration (`EMPLOYEE` role enforced server-side, `bcryptjs` cost 12 hashing) and login, one-time employee invite links, inactive account blocking, and optional Google OAuth (`AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`).
-- **Admin Workspace (`/admin/*`)**
-  - Real-time KPI dashboard & Recharts analytics (`/admin`)
-  - Employee directory, invite / temporary-password creation, edit, activation & deactivation (`/admin/employees`)
-  - Project CRUD, member assignment, lifecycle status & completion calculation (`/admin/projects`)
-  - Task CRUD, concurrent-safe `PF-001` issue keys, workflow review (Approve / Request Changes), audit history (`/admin/tasks`)
-  - Personal To-Do checklist (`/admin/todo`)
-  - Notification center + overdue task checker (`/admin/notifications`)
-  - Organization Workload & Performance Reports with Recharts, date presets/custom ranges, CSV & PDF exports (`/admin/reports`)
-  - Workspace environment & readiness check (`/admin/settings`)
-- **Employee Portal (`/employee/*`)**
-  - Personal KPIs, deadlines, and activity (`/employee`)
-  - Assigned projects (`/employee/projects`), assigned tasks (`/employee/tasks`)
-  - Interactive dnd-kit Kanban board (`/employee/board`)
-  - Personal To-Do list (`/employee/todo`)
-  - Self-scoped workload & task charts (`/employee/reports`)
-  - Scoped notifications (`/employee/notifications`) & profile (`/employee/profile`)
-- **Collaboration, Search & Automation**
-  - Threaded task and project comments with author/admin moderation rules
-  - Private validated file attachments (magic-byte verification, size limits, safe filenames, authenticated downloads, local private disk or S3 credentials)
-  - Role-scoped debounced Global Search (`/api/search`)
-  - Idempotent notification generation & scheduled overdue scanner (`/api/cron/overdue-tasks`, `npm run cron:overdue`)
+- [Prerequisites](#prerequisites)
+- [Environment Configuration (`.env`)](#environment-configuration-env)
+- [How to Run (Step-by-Step)](#how-to-run-step-by-step)
+- [Optional: Keycloak Single Sign-On Setup](#optional-keycloak-single-sign-on-setup)
+- [Available Scripts & Maintenance Commands](#available-scripts--maintenance-commands)
+- [Workspace Routes Overview](#workspace-routes-overview)
+- [Important Notes & Troubleshooting](#important-notes--troubleshooting)
+- [Complete Documentation (`docs/`)](#complete-documentation-docs)
 
 ---
 
-## Required Environment Variables
+## Prerequisites
 
-Copy `.env.example` to `.env` and set values before starting the application:
+Make sure the following are installed before running the project:
 
-| Variable | Required | Purpose |
+- **Node.js**: `v20+` (`npm` included)
+- **PostgreSQL**: `14+` or `16+` running locally (default `localhost:5432`) or accessible over network
+- **Docker Desktop** *(optional)*: required only if running Keycloak via `docker-compose.keycloak.yml`
+- **Python 3** *(optional)*: required only if running `scripts/keycloak_init.py` (uses Python standard library only; no `pip install` required)
+
+> **Windows PowerShell Note:** If Windows ExecutionPolicy blocks `npm` or `npx` (`npm.ps1 cannot be loaded`), run `npm.cmd` instead of `npm`, and run local tools with `node .\node_modules\...` as shown below.
+
+---
+
+## Environment Configuration (`.env`)
+
+Copy the example environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure `.env` with your environment values (never commit `.env` or real secrets):
+
+| Variable | Required | Description / Example |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL connection string for Prisma ORM |
-| `AUTH_SECRET` | Yes | Cryptographic secret for Auth.js JWT sessions (`openssl rand -base64 32` or `npx auth secret`) |
-| `AUTH_URL` | Recommended in self-hosted HTTP/prod | Canonical site origin URL (e.g. `https://app.example.com`) |
-| `AUTH_GOOGLE_ID` | Optional | Google OAuth 2.0 Client ID |
-| `AUTH_GOOGLE_SECRET` | Optional | Google OAuth 2.0 Client Secret |
-| `STORAGE_DRIVER` | Required for file uploads | `local` (private local disk outside `public/`) or `s3` |
-| `STORAGE_LOCAL_DIR` | Required when `STORAGE_DRIVER=local` | Private upload directory (e.g. `./storage/uploads`) |
-| `MAX_UPLOAD_SIZE_MB` | Optional (default `10`) | Maximum allowed attachment upload size in MB |
-| `STORAGE_S3_*` | Required when `STORAGE_DRIVER=s3` | `STORAGE_S3_BUCKET`, `STORAGE_S3_REGION`, `STORAGE_S3_ENDPOINT`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` |
-| `CRON_SECRET` | Recommended in production | Bearer token authorizing `POST /api/cron/overdue-tasks` |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` / `SEED_ADMIN_NAME` | For initial admin seed | Overrides default credentials when running `npx prisma db seed` |
+| `DATABASE_URL` | **Yes** | PostgreSQL connection string: `postgresql://<user>:<password>@localhost:5432/projectflow?schema=public` |
+| `AUTH_SECRET` | **Yes** | Auth.js session signing key (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`) |
+| `AUTH_URL` | Recommended | Base URL of the app (`http://localhost:4000` for default dev/start port) |
+| `STORAGE_DRIVER` | For uploads | Set to `local` (`s3` client SDK is not installed in this build) |
+| `STORAGE_LOCAL_DIR` | For uploads | Directory **outside** `public/`, e.g. `./storage/uploads` |
+| `MAX_UPLOAD_SIZE_MB` | Optional | Max file upload size in MB (defaults to `10`) |
+| `AUTH_KEYCLOAK_ID` | Optional | Keycloak client ID (e.g. `projectflow-web`) |
+| `AUTH_KEYCLOAK_SECRET` | Optional | Keycloak confidential client secret |
+| `AUTH_KEYCLOAK_ISSUER` | Optional | Keycloak realm issuer URL (e.g. `http://localhost:8080/realms/projectflow`) |
+| `AUTH_GOOGLE_ID` | Optional | Google OAuth Client ID |
+| `AUTH_GOOGLE_SECRET` | Optional | Google OAuth Client Secret |
+| `CRON_SECRET` | Optional | Bearer token authorizing `POST /api/cron/overdue-tasks` |
+| `SEED_ADMIN_EMAIL` | Optional | Initial Admin email used by `prisma/seed.ts` (default `admin@projectflow.app`) |
+| `SEED_ADMIN_PASSWORD` | Optional | Initial Admin password used by `prisma/seed.ts` (min 8 characters) |
+| `SEED_ADMIN_NAME` | Optional | Initial Admin display name (default `ProjectFlow Admin`) |
 
 ---
 
-## Local Setup & Database Commands
+## How to Run (Step-by-Step)
 
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+### 1. Install Dependencies & Create Upload Directory
 
-2. **Configure `.env`:**
-   ```bash
-   cp .env.example .env
-   ```
-   Fill in `DATABASE_URL`, `AUTH_SECRET`, and `STORAGE_DRIVER=local` + `STORAGE_LOCAL_DIR=./storage/uploads` (and `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
+```powershell
+cd c:\Users\Admin\Desktop\pro
+npm.cmd install
+New-Item -ItemType Directory -Force -Path ".\storage\uploads" | Out-Null
+```
 
-3. **Generate Prisma client and run PostgreSQL migrations:**
-   ```bash
-   npx prisma generate
-   npx prisma migrate deploy
-   ```
+### 2. Create PostgreSQL Database
 
-4. **Seed initial Administrator account:**
-   ```bash
-   npm run prisma:seed
-   ```
+Create an empty PostgreSQL database named `projectflow`:
 
-5. **Run in development mode:**
-   ```bash
-   npm run dev
-   ```
+```sql
+CREATE DATABASE projectflow;
+```
 
-6. **Run in production mode locally:**
-   ```bash
-   npm run build
-   npm run start
-   ```
+Update `DATABASE_URL` in `.env` to point to this database.
 
----
+### 3. Generate Prisma Client, Apply Migrations & Seed Admin
 
-## Google OAuth Configuration
+```powershell
+# Generate Prisma Client
+node .\node_modules\prisma\build\index.js generate
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), create OAuth 2.0 Web Application credentials.
-2. Add authorized redirect URI:
-   - Local: `http://localhost:3000/api/auth/callback/google`
-   - Production: `https://your-domain.com/api/auth/callback/google`
-3. Set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` in `.env`.
+# Apply all database migrations
+node .\node_modules\prisma\build\index.js migrate dev
 
----
+# Seed the initial ADMIN user (uses SEED_ADMIN_* env vars if set)
+node .\node_modules\tsx\dist\cli.mjs prisma\seed.ts
+```
 
-## Scheduled Overdue Task Detection
+### 4. Start the Application
 
-Trigger idempotent `TASK_OVERDUE` notifications cleanly without running duplicate scans during page loads:
-
-- **HTTP Cron (Vercel Cron / GitHub Actions / External Scheduler):**
-  ```bash
-  curl -X POST https://your-domain.com/api/cron/overdue-tasks \
-    -H "Authorization: Bearer $CRON_SECRET"
-  ```
-- **Host / Server CLI Cron:**
-  ```bash
-  npm run cron:overdue
+- **Development server** (runs on **http://localhost:4000**):
+  ```powershell
+  npm.cmd run dev
   ```
 
+- **Production build & start** (runs on **http://localhost:4000**):
+  ```powershell
+  npm.cmd run build
+  npm.cmd run start
+  ```
+
+Open **http://localhost:4000** in your browser and log in at `/login`.
+
 ---
 
-## Production Deployment Steps
+## Optional: Keycloak Single Sign-On Setup
 
-1. Provision a managed PostgreSQL database (Neon, Supabase, RDS, etc.) and configure `DATABASE_URL`.
-2. Configure environment variables (`AUTH_SECRET`, `AUTH_URL`, optional `AUTH_GOOGLE_*`, `CRON_SECRET`, and private attachment storage settings) in your hosting platform.
-3. Run `npx prisma generate && npx prisma migrate deploy` during CI/CD or release build.
-4. Seed the initial Admin user once via `npm run prisma:seed` with strong credentials, then rotate or remove `SEED_ADMIN_PASSWORD` from runtime environment variables if desired.
-5. Configure your scheduler to invoke `POST /api/cron/overdue-tasks` with `CRON_SECRET` on a regular cadence (e.g. hourly).
-6. For multi-instance / serverless deployments (such as Vercel), use S3-compatible object storage instead of local ephemeral filesystem storage.
+Keycloak is optional—email + password authentication always works as a fallback. To enable Keycloak OIDC sign-in:
+
+1. Start the Keycloak container on port `8080`:
+   ```powershell
+   docker compose -f docker-compose.keycloak.yml up -d
+   ```
+2. Run the bootstrap script to create the `projectflow` realm, `projectflow-web` confidential client, `admin` / `employee` realm roles, and update `.env`:
+   ```powershell
+   python scripts/keycloak_init.py
+   ```
+3. Restart the Next.js server (`npm.cmd run dev` or `npm.cmd run start`). The **Continue with Keycloak** button appears automatically on `/login` once all three `AUTH_KEYCLOAK_*` variables are set.
+
+---
+
+## Available Scripts & Maintenance Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm.cmd run dev` | Start Next.js development server on port `4000` |
+| `npm.cmd run build` | Build production Next.js application |
+| `npm.cmd run start` | Start production Next.js server on port `4000` |
+| `npm.cmd run lint` | Run ESLint static analysis |
+| `node .\node_modules\typescript\bin\tsc --noEmit` | Run TypeScript typechecking |
+| `npm.cmd run prisma:generate` | Regenerate Prisma Client after schema changes |
+| `npm.cmd run prisma:migrate` | Run interactive Prisma development migrations |
+| `npm.cmd run prisma:seed` | Run `prisma/seed.ts` to upsert the initial `ADMIN` account |
+| `npm.cmd run cron:overdue` | Run `prisma/check-overdue.ts` to generate overdue task notifications |
+| `node .\node_modules\prisma\build\index.js migrate reset --force` | Wipe & re-apply migrations cleanly (destructive on local DB) |
+
+---
+
+## Workspace Routes Overview
+
+| Area | Entry URL | Who Can Access |
+| --- | --- | --- |
+| Public Landing & Login | `/`, `/login`, `/register`, `/invite/[token]` | Public |
+| Admin Workspace | `/admin` (`/customers`, `/projects`, `/tasks`, `/employees`, `/issues`, `/issueflow`, `/daily-followups`, `/reports`, `/history`, `/notifications`, `/todo`, `/settings`) | `ADMIN` only |
+| Employee Workspace | `/employee` (`/customers`, `/projects`, `/tasks`, `/issues`, `/issueflow`, `/daily-followup`, `/reports`, `/history`, `/notifications`, `/todo`, `/profile`) | `EMPLOYEE` only |
+| External Customer Share Portal | `/share/[token]` | Public token visitors (verified via access code / allow-list if configured) |
+
+---
+
+## Important Notes & Troubleshooting
+
+- **Port `4000`**: `package.json` configures both `dev` and `start` on `-p 4000`. Set `AUTH_URL=http://localhost:4000` and ensure OAuth redirect URIs point to `http://localhost:4000/api/auth/callback/...`.
+- **File Uploads Return `503`**: Confirm `STORAGE_DRIVER=local` and `STORAGE_LOCAL_DIR=./storage/uploads` are set in `.env`. Paths inside `public/` are rejected by design.
+- **Health Checks**: Log in as `ADMIN` and visit `/admin/settings` to view live readiness indicators for PostgreSQL connectivity, `AUTH_SECRET`, OAuth providers, private storage, and `CRON_SECRET`.
+- **Known Unimplemented Items**: Self-service email password reset (`/forgot-password`), `STORAGE_DRIVER=s3`, automated test runner (`npm test`), app `Dockerfile`, and outbound email/SMTP sending are not implemented in this codebase.
+
+---
+
+## Complete Documentation (`docs/`)
+
+Detailed technical, architectural, schema, API, deployment, testing, and user guides live in [`docs/`](./docs/):
+
+- **PDF Bundle**: [`docs/ProjectFlow-Complete-Documentation.pdf`](./docs/ProjectFlow-Complete-Documentation.pdf)
+
+| # | Document | Topic |
+| --- | --- | --- |
+| 01 | [Project Overview](./docs/01-project-overview.md) | Scope, portals, implemented vs. not-implemented features |
+| 02 | [System Architecture](./docs/02-system-architecture.md) | App Router, Proxy, Server Actions, Auth flow, storage |
+| 03 | [Technology Stack](./docs/03-technology-stack.md) | Packages, frameworks, and runtime versions |
+| 04 | [Database Schema and Relationships](./docs/04-database-schema-and-relationships.md) | All 30 Prisma models, 11 enums, indexes, ER diagram |
+| 05 | [Module and Feature Documentation](./docs/05-module-and-feature-documentation.md) | Detailed functional workflows across every module |
+| 06 | [Admin and Employee Roles and Permissions](./docs/06-admin-and-employee-roles-and-permissions.md) | Role matrix, Keycloak sync, Share Portal tiers |
+| 07 | [API Documentation](./docs/07-api-documentation.md) | All 17 HTTP Route Handlers & Server Actions |
+| 08 | [Docker Architecture and Deployment](./docs/08-docker-architecture-and-deployment.md) | Keycloak Compose setup, volumes, networking |
+| 09 | [Installation and Local Setup Guide](./docs/09-installation-and-local-setup-guide.md) | Detailed local setup walkthrough |
+| 10 | [Testing Documentation](./docs/10-testing-documentation.md) | Build/lint checks and manual verification cases |
+| 11 | [Admin User Manual](./docs/11-admin-user-manual.md) | Step-by-step Administrator guide |
+| 12 | [Employee User Manual](./docs/12-employee-user-manual.md) | Step-by-step Employee guide |
+| 13 | [External API Integration Documentation](./docs/13-external-api-integration-documentation.md) | Keycloak, Google OAuth, Share APIs, Cron, ExcelJS |

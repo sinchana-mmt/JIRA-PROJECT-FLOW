@@ -9,6 +9,7 @@ import {
   TaskStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getIssueFlowStats } from "@/lib/issueflow";
 
 export interface DashboardMetrics {
   totalEmployees: number;
@@ -31,9 +32,24 @@ export interface ProjectProgressItem {
 export type TaskStatusLabel = "To Do" | "In Progress" | "In Review" | "Done";
 
 export interface TaskStatusItem {
+  key: TaskStatus;
   status: TaskStatusLabel;
   count: number;
   color: string;
+}
+
+export interface IssueFlowDashboardStats {
+  total: number;
+  open: number;
+  pending: number;
+  inProgress: number;
+  closed: number;
+  openByPriority: {
+    P1: number;
+    P2: number;
+    P3: number;
+    P4: number;
+  };
 }
 
 export interface EmployeeWorkloadItem {
@@ -97,6 +113,7 @@ export interface AdminTicketStats {
 export interface AdminDashboardData {
   metrics: DashboardMetrics;
   ticketStats: AdminTicketStats;
+  issueFlowStats: IssueFlowDashboardStats;
   dashboardProjects: AdminDashboardProjectItem[];
   projectProgress: ProjectProgressItem[];
   taskStatus: TaskStatusItem[];
@@ -158,6 +175,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     activities,
     deadlineTasks,
     allTickets,
+    issueFlowStats,
   ] = await Promise.all([
     prisma.user.count({ where: { role: Role.EMPLOYEE, deletedAt: null } }),
     prisma.user.count({ where: { role: Role.EMPLOYEE, isActive: true, deletedAt: null } }),
@@ -233,6 +251,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
         department: { select: { id: true, name: true } },
       },
     }),
+    getIssueFlowStats({}),
   ]);
 
   const pendingTasks = todoCount + inProgressCount + inReviewCount;
@@ -263,10 +282,10 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   const taskStatus: TaskStatusItem[] =
     totalTasks > 0
       ? [
-          { status: "To Do", count: todoCount, color: "#777168" },
-          { status: "In Progress", count: inProgressCount, color: "#211C17" },
-          { status: "In Review", count: inReviewCount, color: "#D6AD59" },
-          { status: "Done", count: completedTasks, color: "#758E7B" },
+          { key: TaskStatus.TODO, status: "To Do", count: todoCount, color: "#777168" },
+          { key: TaskStatus.IN_PROGRESS, status: "In Progress", count: inProgressCount, color: "#211C17" },
+          { key: TaskStatus.IN_REVIEW, status: "In Review", count: inReviewCount, color: "#D6AD59" },
+          { key: TaskStatus.DONE, status: "Done", count: completedTasks, color: "#758E7B" },
         ]
       : [];
 
@@ -364,6 +383,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
         (a, b) => b.total - a.total
       ),
     },
+    issueFlowStats,
     dashboardProjects,
     projectProgress,
     taskStatus,

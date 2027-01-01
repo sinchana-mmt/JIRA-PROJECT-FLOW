@@ -18,6 +18,10 @@ export const metadata: Metadata = {
   title: "ProjectFlow — Plan Better. Work Smarter. Deliver Faster.",
   description:
     "Bring your projects, tasks, and team together with ProjectFlow. Organize work, assign responsibilities, track progress, and deliver projects efficiently from one centralized workspace.",
+  icons: {
+    icon: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

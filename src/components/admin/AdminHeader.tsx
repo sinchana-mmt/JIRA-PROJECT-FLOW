@@ -10,6 +10,10 @@ import {
   Settings,
   ShieldCheck,
   ChevronRight,
+  UserPlus,
+  FolderPlus,
+  PlusSquare,
+  BarChart3,
 } from "lucide-react";
 import { Role } from "@prisma/client";
 import { logoutAction } from "@/app/actions/auth";
@@ -80,10 +84,6 @@ function resolvePageTitle(pathname: string): string {
   return "Dashboard";
 }
 
-/**
- * Sticky top bar with breadcrumb, visual search placeholder, notifications icon,
- * real admin avatar/name, profile dropdown, and logout action.
- */
 export function AdminHeader({
   user,
   notifications,
@@ -119,8 +119,7 @@ export function AdminHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white/95 backdrop-blur-md">
-      <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        {/* Left: mobile hamburger + page title & breadcrumb */}
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -148,19 +147,48 @@ export function AdminHeader({
           </div>
         </div>
 
-        {/* Right: global search placeholder, notification icon, profile dropdown */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="hidden xl:flex items-center gap-1.5 rounded-xl border border-border bg-background/80 p-1">
+            <Link
+              href="/admin/employees/new"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:bg-white hover:text-foreground"
+            >
+              <UserPlus className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              Add Employee
+            </Link>
+            <Link
+              href="/admin/projects/new"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition-opacity hover:opacity-95"
+            >
+              <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              New Project
+            </Link>
+            <Link
+              href="/admin/tasks/new"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:bg-white hover:text-foreground"
+            >
+              <PlusSquare className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              New Task
+            </Link>
+            <Link
+              href="/admin/reports"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:bg-white hover:text-foreground"
+            >
+              <BarChart3 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              Reports
+            </Link>
+          </div>
+
           <GlobalSearch role={Role.ADMIN} />
           <NotificationBell role={Role.ADMIN} initialData={notifications} />
 
-          {/* Admin profile dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-2.5 rounded-xl border border-border bg-white py-1.5 pr-2.5 pl-1.5 text-left transition-colors hover:border-accent/60 hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-2 rounded-xl border border-border bg-white py-1.5 pr-2.5 pl-1.5 text-left transition-colors hover:border-accent/60 hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <UserAvatar
                 name={user.name}
@@ -169,7 +197,7 @@ export function AdminHeader({
                 size="sm"
               />
 
-              <div className="hidden sm:block max-w-[140px]">
+              <div className="hidden sm:block max-w-[130px]">
                 <p className="truncate text-xs font-semibold text-foreground">
                   {displayName}
                 </p>
@@ -197,6 +225,45 @@ export function AdminHeader({
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                     {user.role}
                   </span>
+                </div>
+
+                <div className="xl:hidden border-b border-border py-1">
+                  <Link
+                    href="/admin/employees/new"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-foreground/85 hover:bg-background"
+                  >
+                    <UserPlus className="h-4 w-4 text-accent" aria-hidden="true" />
+                    Add Employee
+                  </Link>
+                  <Link
+                    href="/admin/projects/new"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-foreground/85 hover:bg-background"
+                  >
+                    <FolderPlus className="h-4 w-4 text-accent" aria-hidden="true" />
+                    New Project
+                  </Link>
+                  <Link
+                    href="/admin/tasks/new"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-foreground/85 hover:bg-background"
+                  >
+                    <PlusSquare className="h-4 w-4 text-accent" aria-hidden="true" />
+                    New Task
+                  </Link>
+                  <Link
+                    href="/admin/reports"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-foreground/85 hover:bg-background"
+                  >
+                    <BarChart3 className="h-4 w-4 text-accent" aria-hidden="true" />
+                    Reports
+                  </Link>
                 </div>
 
                 <div className="py-1">

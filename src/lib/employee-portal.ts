@@ -13,6 +13,7 @@ import {
   TodoStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getIssueFlowStats } from "@/lib/issueflow";
 import type {
   AttachmentItem,
   SerializedCommentNode,
@@ -108,6 +109,19 @@ export interface EmployeeDashboardData {
     action: string;
     createdAt: Date;
   }>;
+  issueFlowStats: {
+    total: number;
+    open: number;
+    pending: number;
+    inProgress: number;
+    closed: number;
+    openByPriority: {
+      P1: number;
+      P2: number;
+      P3: number;
+      P4: number;
+    };
+  };
 }
 
 export interface EmployeeTaskActivityItem {
@@ -212,6 +226,7 @@ export async function getEmployeeDashboardData(
     issueRows,
     deadlineTasks,
     activities,
+    issueFlowStats,
   ] = await Promise.all([
     prisma.projectMember.count({ where: { userId } }),
     prisma.task.count({ where: { assigneeId: userId } }),
@@ -233,7 +248,7 @@ export async function getEmployeeDashboardData(
     prisma.projectMember.findMany({
       where: { userId },
       orderBy: { assignedAt: "desc" },
-      take: 5,
+      take: 30,
       include: {
         project: {
           select: {
@@ -350,6 +365,7 @@ export async function getEmployeeDashboardData(
         actor: { select: { name: true, email: true } },
       },
     }),
+    getIssueFlowStats({}),
   ]);
 
   const assignedProjects = memberships.map((m) => {
@@ -448,6 +464,7 @@ export async function getEmployeeDashboardData(
       overdueTasks,
     },
     assignedProjects,
+    issueFlowStats,
     assignedTasks,
     notifications: notificationsRows,
     personalTodos: todoRows,

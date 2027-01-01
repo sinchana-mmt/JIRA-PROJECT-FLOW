@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -20,16 +21,26 @@ interface EmployeeWorkloadChartProps {
 }
 
 /**
- * Recharts grouped bar chart comparing assigned vs completed tasks per employee.
+ * Interactive Recharts grouped bar chart comparing assigned vs completed tasks per employee.
+ * Clicking a bar navigates to that employee's filtered task queue.
  */
 export function EmployeeWorkloadChart({
   data,
   totalEmployees,
 }: EmployeeWorkloadChartProps) {
+  const router = useRouter();
+
+  const handleBarClick = (entry: unknown) => {
+    const id = (entry as { id?: string })?.id;
+    if (id) {
+      router.push(`/admin/tasks?assigneeId=${id}`);
+    }
+  };
+
   return (
     <ChartCard
       title="Employee Workload"
-      subtitle="Assigned tasks compared with completed tasks per team member"
+      subtitle="Click a bar to view that team member's assigned tasks"
       isEmpty={data.length === 0}
       emptyIcon={Users}
       emptyTitle="No workload assignments yet"
@@ -65,6 +76,8 @@ export function EmployeeWorkloadChart({
             fill="#211C17"
             radius={[6, 6, 0, 0]}
             barSize={18}
+            className="cursor-pointer"
+            onClick={handleBarClick}
           />
           <Bar
             dataKey="completed"
@@ -72,6 +85,8 @@ export function EmployeeWorkloadChart({
             fill="#758E7B"
             radius={[6, 6, 0, 0]}
             barSize={18}
+            className="cursor-pointer"
+            onClick={handleBarClick}
           />
         </BarChart>
       </ResponsiveContainer>

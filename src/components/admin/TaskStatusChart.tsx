@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { PieChart as PieChartIcon } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -17,16 +18,17 @@ interface TaskStatusChartProps {
 }
 
 /**
- * Recharts donut chart displaying task distribution across To Do, In Progress,
- * In Review, and Done.
+ * Interactive Recharts donut chart displaying task distribution across To Do,
+ * In Progress, In Review, and Done. Clicking a slice navigates to filtered tasks.
  */
 export function TaskStatusChart({ data }: TaskStatusChartProps) {
+  const router = useRouter();
   const total = data.reduce((sum, item) => sum + item.count, 0);
 
   return (
     <ChartCard
       title="Task Status Breakdown"
-      subtitle="Distribution across To Do, In Progress, In Review, and Done"
+      subtitle="Click a slice to filter tasks by status"
       isEmpty={total === 0}
       emptyIcon={PieChartIcon}
       emptyTitle="No task status data yet"
@@ -43,9 +45,20 @@ export function TaskStatusChart({ data }: TaskStatusChartProps) {
             innerRadius={52}
             outerRadius={80}
             paddingAngle={3}
+            className="cursor-pointer outline-none"
+            onClick={(_, index) => {
+              const target = data[index];
+              if (target?.key) {
+                router.push(`/admin/tasks?status=${target.key}`);
+              }
+            }}
           >
             {data.map((entry) => (
-              <Cell key={entry.status} fill={entry.color} />
+              <Cell
+                key={entry.status}
+                fill={entry.color}
+                className="cursor-pointer transition-opacity hover:opacity-85"
+              />
             ))}
           </Pie>
           <Tooltip
@@ -60,7 +73,13 @@ export function TaskStatusChart({ data }: TaskStatusChartProps) {
           <Legend
             verticalAlign="bottom"
             iconType="circle"
-            wrapperStyle={{ fontSize: "12px" }}
+            wrapperStyle={{ fontSize: "12px", cursor: "pointer" }}
+            onClick={(entry) => {
+              const found = data.find((d) => d.status === entry.value);
+              if (found?.key) {
+                router.push(`/admin/tasks?status=${found.key}`);
+              }
+            }}
           />
         </PieChart>
       </ResponsiveContainer>
